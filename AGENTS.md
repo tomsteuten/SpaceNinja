@@ -12,6 +12,23 @@ first before spending money or creating accounts. Owner's machine: Windows, Powe
 `&&`; Git Bash is also available), `gh` CLI installed. Playwright uses software WebGL, so
 flights there take 1-2 minutes.
 
+## The restart: the garden (`garden.html`, `src/garden/`)
+
+The game is being rebuilt around its first goal, why the Sun rises and sets. The garden is that
+rebuild and shares no code with the older game at `index.html`, whose rules fill the rest of this file.
+Order: the sunrise alone until the owner's child has played it, then the other worlds with the same
+turn-it-yourself idea, then voice and polish. No toys.
+
+- `turning.ts` holds the one number everything follows (`turn`); the garden and space views are the same
+  moment seen from two places and must never disagree (`garden.test.ts` checks this).
+- `journey.ts` poses the camera, rocket and Sun as pure functions of `lift` (0 garden, 1 space).
+- `sky.ts` is Earth, air, stars and Sun; `garden.ts` and `models.ts` the garden, modelled in code.
+- Keep both horizons clear: the Sun rises at one edge of the picture and sets at the other.
+- Honest shortcuts: from the garden the Sun's path is squeezed to fit the screen (sunrise and sunset
+  times stay right); from space the house is giant and the Sun a pretend size and distance.
+- `npm run build:garden` makes one self-contained file, `dist-garden/index.html`.
+- In dev and playtest builds, `garden.hold(hour, lift)` in the console freezes any moment for a picture.
+
 ## Commands
 
 ```bash
