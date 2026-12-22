@@ -216,9 +216,10 @@ export function makeHouse(): HouseModel {
 
 export interface ChildModel { group: THREE.Group; wave: THREE.Group; head: THREE.Group }
 
-export function makeChild(): ChildModel {
+/** The same child, in play clothes or dressed for a walk on another world. */
+export function makeChild(suited = false): ChildModel {
   const group = new THREE.Group();
-  const skin = paint(0xe0a477, 0.75), top = paint(0xffc531, 0.9), trousers = paint(0x3d6bb3, 0.9), boots = paint(0xe0503c, 0.6), hair = paint(0x4a2d1c, 0.95);
+  const skin = paint(0xe0a477, 0.75), top = paint(suited ? 0xf6f4ee : 0xffc531, suited ? 0.6 : 0.9), trousers = paint(suited ? 0xf6f4ee : 0x3d6bb3, suited ? 0.6 : 0.9), boots = paint(0xe0503c, 0.6), hair = paint(0x4a2d1c, 0.95);
   for (const s of [-1, 1]) {
     group.add(mesh(new THREE.CapsuleGeometry(0.085, 0.24, 6, 12), trousers, s * 0.105, 0.3, 0));
     const boot = mesh(new THREE.CapsuleGeometry(0.095, 0.1, 6, 12), boots, s * 0.11, 0.1, 0.04);
@@ -230,7 +231,7 @@ export function makeChild(): ChildModel {
   const arm = (s: number) => {
     const a = new THREE.Group();
     a.position.set(s * 0.17, 0.82, 0);
-    a.add(mesh(new THREE.CapsuleGeometry(0.06, 0.24, 6, 12).translate(0, -0.15, 0), top), mesh(new THREE.SphereGeometry(0.065, 14, 12), skin, 0, -0.34, 0));
+    a.add(mesh(new THREE.CapsuleGeometry(0.06, 0.24, 6, 12).translate(0, -0.15, 0), top), mesh(new THREE.SphereGeometry(0.065, 14, 12), suited ? boots : skin, 0, -0.34, 0));
     group.add(a);
     return a;
   };
@@ -254,12 +255,39 @@ export function makeChild(): ChildModel {
   smile.rotation.z = Math.PI;
   head.add(smile);
   group.add(head);
+  if (suited) {
+    const steel = paint(0xb9c0ca, 0.35, 0.5), blue = paint(0x3d6bb3, 0.6);
+    head.add(bubble(0.36));
+    group.add(mesh(new THREE.TorusGeometry(0.2, 0.045, 12, 30).rotateX(Math.PI / 2), steel, 0, 0.87, 0));
+    group.add(mesh(box(0.34, 0.42, 0.17, 0.05), top, 0, 0.7, -0.24), mesh(box(0.17, 0.11, 0.05, 0.02), blue, 0, 0.7, 0.2));
+    for (const [x, color] of [[-0.045, 0xe0503c], [0.0, 0xffc531], [0.045, 0x7fd17a]] as const) group.add(mesh(new THREE.SphereGeometry(0.014, 8, 6), paint(color, 0.4), x, 0.715, 0.23));
+    group.add(mesh(new THREE.TorusGeometry(0.225, 0.02, 8, 28).rotateX(Math.PI / 2), boots, 0, 0.53, 0));
+  }
   return { group, wave, head };
 }
 
+/** A clear helmet: just the shine and the rim of the glass. */
+function bubble(r: number): THREE.Mesh {
+  const glass = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 24), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: 'varying vec3 n; varying vec3 v; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); v = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
+    fragmentShader: `varying vec3 n; varying vec3 v; uniform float light;
+      void main() {
+        float rim = pow(1.0 - max(dot(normalize(n), normalize(v)), 0.0), 2.4);
+        float shine = smoothstep(0.965, 0.985, dot(normalize(n), normalize(vec3(-0.45, 0.6, 0.66))));
+        gl_FragColor = vec4(vec3(0.86, 0.94, 1.0) * light, rim * 0.62 + shine * 0.75 + 0.03);
+      }`,
+    uniforms: { light: HELMET_LIGHT },
+  }));
+  glass.renderOrder = 4;
+  return glass;
+}
+/** How bright the glass of every helmet looks: 1 by day. */
+export const HELMET_LIGHT = { value: 1 };
+
 export interface DogModel { group: THREE.Group; tail: THREE.Group }
 
-export function makeDog(): DogModel {
+export function makeDog(suited = false): DogModel {
   const group = new THREE.Group();
   const coat = paint(0xf4ead9, 0.95), patch = paint(0xa8673a, 0.95), dark = paint(0x2a1b14, 0.4);
   const body = mesh(new THREE.CapsuleGeometry(0.15, 0.3, 8, 16), coat, 0, 0.33, 0);
@@ -272,6 +300,16 @@ export function makeDog(): DogModel {
     group.add(mesh(new THREE.SphereGeometry(0.021, 8, 8), dark, 0.415, 0.605, 0.02 + s * 0.075));
     const ear = mesh(new THREE.SphereGeometry(0.075, 12, 10).scale(0.6, 1.3, 0.4), patch, 0.25, 0.575, 0.02 + s * 0.15);
     group.add(ear);
+  }
+  if (suited) {
+    const white = paint(0xf6f4ee, 0.6), red = paint(0xe0503c, 0.6);
+    const jacket = mesh(new THREE.CapsuleGeometry(0.175, 0.26, 8, 18), white, -0.02, 0.335, 0);
+    jacket.rotation.z = Math.PI / 2;
+    group.add(jacket, mesh(box(0.2, 0.1, 0.16, 0.03), red, -0.04, 0.54, 0));
+    for (const x of [-0.17, 0.17]) for (const z of [-0.08, 0.08]) group.add(mesh(new THREE.CapsuleGeometry(0.056, 0.06, 5, 10), red, x, 0.07, z));
+    const helmet = bubble(0.26);
+    helmet.position.set(0.33, 0.56, 0.02);
+    group.add(helmet);
   }
   const tail = new THREE.Group();
   tail.position.set(-0.3, 0.42, 0);
@@ -342,4 +380,77 @@ export function makeFence(radius: number, from: number, to: number): THREE.Group
     g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.035, 6), white));
   }
   return g;
+}
+
+export interface RoverModel { group: THREE.Group; head: THREE.Group }
+
+/** A Mars rover like Curiosity: six wheels, a body full of instruments and a camera on a mast. Faces +x. */
+export function makeRover(): RoverModel {
+  const group = new THREE.Group();
+  const white = paint(0xe9e5dc, 0.55), dark = paint(0x33363c, 0.7, 0.2), metal = paint(0x9aa0a8, 0.4, 0.6), gold = paint(0xc79a45, 0.4, 0.5), black = paint(0x17191d, 0.25, 0.2);
+  const strut = (a: [number, number, number], b: [number, number, number], r: number, m: THREE.Material) => {
+    const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), d = to.clone().sub(from);
+    const bar = mesh(new THREE.CylinderGeometry(r, r, d.length(), 12), m);
+    bar.position.copy(from).addScaledVector(d, 0.5);
+    bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    group.add(bar, mesh(new THREE.SphereGeometry(r * 1.25, 12, 10), m, ...b));
+  };
+
+  // Wheels with raised treads, on the bent legs that let a rover climb over rocks.
+  const treads: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.33, 0.33, 0.34, 32, 1, true).rotateX(Math.PI / 2)];
+  for (let i = 0; i < 20; i++) treads.push(new THREE.BoxGeometry(0.05, 0.035, 0.35).translate(0, 0.345, 0).rotateZ((i / 20) * Math.PI * 2));
+  const tyre = mergeGeometries(treads.map((g) => g.toNonIndexed()))!;
+  const rubber = paint(0x4a4d54, 0.5, 0.55);
+  rubber.side = THREE.DoubleSide;
+  for (const z of [-1.02, 1.02]) {
+    for (const x of [-1.2, -0.05, 1.2]) {
+      const wheel = mesh(tyre, rubber, x, 0.36, z);
+      wheel.rotation.z = x * 2;
+      group.add(wheel, mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 16).rotateX(Math.PI / 2), metal, x, 0.36, z));
+      for (let i = 0; i < 3; i++) group.add(mesh(new THREE.BoxGeometry(0.62, 0.045, 0.06).rotateZ((i * Math.PI) / 3 + x), metal, x, 0.36, z));
+    }
+    const y = Math.sign(z) * 0.72;
+    strut([0.35, 1.02, y], [1.2, 0.86, z * 0.98], 0.05, dark);
+    strut([1.2, 0.86, z * 0.98], [1.2, 0.42, z], 0.05, dark);
+    strut([0.35, 1.02, y], [-0.62, 0.78, z * 0.98], 0.05, dark);
+    strut([-0.62, 0.78, z * 0.98], [-0.05, 0.42, z], 0.045, dark);
+    strut([-0.62, 0.78, z * 0.98], [-1.2, 0.42, z], 0.045, dark);
+  }
+
+  group.add(mesh(box(2.0, 0.5, 1.2, 0.05), white, 0, 1.02, 0), mesh(box(2.1, 0.06, 1.3, 0.02), dark, 0, 1.3, 0));
+  group.add(mesh(box(0.5, 0.2, 0.42, 0.03), gold, -0.35, 1.42, 0.3), mesh(box(0.36, 0.14, 0.5, 0.03), white, 0.1, 1.4, -0.28), mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.22, 16), metal, 0.38, 1.43, 0.35));
+  for (let i = 0; i < 4; i++) group.add(mesh(box(0.3, 0.2, 0.02, 0.008), i % 2 ? metal : gold, -0.66 + i * 0.42, 1.03, 0.61));
+
+  // The power pack with its cooling fins, at the back.
+  const pack = new THREE.Group();
+  pack.position.set(-1.18, 1.32, 0);
+  pack.rotation.z = 0.5;
+  pack.add(mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.72, 20), dark));
+  for (let i = 0; i < 8; i++) pack.add(mesh(new THREE.BoxGeometry(0.62, 0.68, 0.02).rotateY((i / 8) * Math.PI), dark));
+  group.add(pack);
+
+  // A dish for talking to Earth.
+  const dish = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.035, 6), white, -0.62, 1.86, -0.3);
+  dish.rotation.set(0.5, 0, 0.35);
+  group.add(dish);
+  strut([-0.62, 1.32, -0.3], [-0.62, 1.8, -0.3], 0.03, metal);
+
+  // The arm, folded in front.
+  strut([1.02, 1.0, 0.28], [1.5, 1.32, 0.28], 0.055, white);
+  strut([1.5, 1.32, 0.28], [1.72, 0.82, 0.05], 0.05, white);
+  group.add(mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.2, 18), metal, 1.74, 0.72, 0.03), mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.16, 12), dark, 1.74, 0.56, 0.03));
+
+  // Mast and camera head: one big round eye and two small ones.
+  strut([0.72, 1.3, -0.34], [0.72, 2.2, -0.34], 0.065, white);
+  const head = new THREE.Group();
+  head.position.set(0.72, 2.36, -0.34);
+  head.add(mesh(box(0.34, 0.34, 0.62, 0.07), white));
+  const eye = (r: number, y: number, z: number) => {
+    head.add(mesh(new THREE.CylinderGeometry(r * 1.25, r * 1.25, 0.06, 28).rotateZ(Math.PI / 2), metal, 0.18, y, z), mesh(new THREE.SphereGeometry(r, 24, 18).scale(0.45, 1, 1), black, 0.2, y, z));
+    head.add(mesh(new THREE.SphereGeometry(r * 0.22, 10, 8), paint(0xffffff, 0.2), 0.2 + r * 0.38, y + r * 0.4, z + r * 0.35));
+  };
+  eye(0.105, 0.03, 0.13);
+  eye(0.105, 0.03, -0.13);
+  group.add(head);
+  return { group, head };
 }

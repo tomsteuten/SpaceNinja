@@ -242,7 +242,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
     }
     const parent = made.get(w.parent)!;
     const a = w.at * DEG2RAD + (moonTime / moonSeconds(w.year)) * TAU;
-    out.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(w.orbit * shownSize(parent.world) * reach(parent.world) ** (parent.world.rings === 'saturn' ? 0.25 : 0) * UNIT);
+    out.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(w.orbit * shownSize(parent.world) * UNIT);
     // Moons go round their planet's middle, so they lean with it. Our Moon nearly follows the planets instead.
     if (w.id !== 'moon') out.applyQuaternion(parent.axis.quaternion);
     return out;
@@ -255,7 +255,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
     return out.setFromRotationMatrix(m).multiply(q.setFromAxisAngle(X, worldOf('earth').lean * DEG2RAD));
   };
 
-  let clock = 0;
+  let clock = 0, mapped = false;
   const system: System = {
     scene, bodies, earthFrame,
 
@@ -291,7 +291,8 @@ export function createSystem(home: Home, maps: SkyMaps): System {
       let best: string | null = null, score = 1;
       const pixel = Math.tan((camera.fov * DEG2RAD) / 2) / (innerHeight / 2);
       for (const body of made.values()) {
-        if (!body.group.visible) continue;
+        // Beside a world the other planets are only dots, not places to tap by accident.
+        if (!body.group.visible || (body.near < 0.5 && !mapped)) continue;
         const depth = v.copy(body.position).sub(ray.origin).dot(ray.direction);
         if (depth <= 0) continue;
         const gap = ray.distanceToPoint(body.position) - body.radius;
@@ -303,6 +304,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
     },
 
     update({ camera, turn, year, map, shown, time, dt, ratio, size, focus, leaving }) {
+      mapped = map > 0.5;
       const near = focus ? made.get(focus)!.world : null;
       const familyOf = (id: string | null) => (id ? made.get(id)!.world.parent ?? id : null);
       const family = familyOf(focus) ?? familyOf(leaving), other = familyOf(leaving);

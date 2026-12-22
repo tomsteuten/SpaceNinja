@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { EARTH_R as UNIT } from '../garden/turning';
-import { moonsOf, WORLDS, type World } from './worlds';
+import { moonsOf, shownSize, WORLDS, type World } from './worlds';
 import type { Body } from './system';
 
 const { DEG2RAD, lerp, smoothstep, clamp } = THREE.MathUtils;
@@ -20,25 +20,33 @@ export interface Shot { centre: THREE.Vector3; quaternion: THREE.Quaternion; dis
 /** What the child has done to a view: turned it, tipped it, zoomed it. */
 export interface Look { yaw: number; pitch: number; zoom: number }
 
-export const FIRST: Look = { yaw: 62, pitch: 14, zoom: 1 };
+/** From the morning side: the world turns towards you out of the dark, the Sun off to the right. */
+export const FIRST: Look = { yaw: -62, pitch: 14, zoom: 1 };
+/** Zooming out further than this goes back to the map. */
+export const FARTHEST = 1.7;
 export const MAP_LOOK: Look = { yaw: 0, pitch: 0, zoom: 1 };
 export const isTall = (room: Room) => room.width < room.height * 0.95;
 
 const m = new THREE.Matrix4(), v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), O = new THREE.Vector3();
 const X = new THREE.Vector3(1, 0, 0);
 
-/** Beside a world: `yaw` 0 has the Sun behind you, 90 shows it half lit. */
+/** Beside a world, with all its moons in the picture: `yaw` 0 has the Sun behind you, 90 shows it half lit. */
 export function worldShot(body: Body, look: Look, room: Room): Shot {
   const yaw = look.yaw * DEG2RAD, pitch = look.pitch * DEG2RAD;
   // From the world towards the Sun. The Sun itself has no such direction, so any will do.
   const sunward = body.world.orbit ? body.position.clone().negate().setY(0).normalize() : X.clone();
   const out = sunward.applyAxisAngle(Y, yaw).multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
   const quaternion = new THREE.Quaternion().setFromRotationMatrix(m.lookAt(out, O, Y));
-  // Leave some sky for the moons.
-  const family = moonsOf(body.world.id).length > 0;
-  const fill = isTall(room) ? (family ? 0.6 : 0.64) : family ? 0.54 : 0.68;
-  const half = Math.min(room.width / room.height, room.clearHeight / room.height) * TAN;
-  return { centre: body.position.clone(), quaternion, distance: (body.viewRadius / (half * fill) + body.radius * 0.35) * look.zoom };
+  const tanX = (TAN * room.width) / room.height, tanY = (TAN * room.clearHeight) / room.height;
+  const size = shownSize(body.world) * UNIT;
+  let distance = body.viewRadius / (Math.min(tanX, tanY) * (isTall(room) ? 0.64 : 0.68)) + size * 0.35;
+  for (const moon of moonsOf(body.world.id)) {
+    // Its orbit is a circle that leans with the planet (ours nearly does not).
+    const r = (moon.orbit + 0.1) * size, lean = (moon.id === 'moon' ? 0 : body.world.lean) + FIRST.pitch;
+    const tip = Math.min(90, lean) * DEG2RAD;
+    distance = Math.max(distance, r / (tanX * 0.9) + r * 0.3, (r * Math.sin(tip)) / (tanY * 0.92) + r * Math.cos(tip) * 0.5);
+  }
+  return { centre: body.position.clone(), quaternion, distance: distance * look.zoom };
 }
 
 /** Above the whole system: the Sun at the left of a wide screen, at the top of a tall one. */
@@ -81,7 +89,7 @@ export function mapShot(look: Look, room: Room): Shot {
 export const clampLook = (look: Look, map: boolean) => {
   look.pitch = map ? clamp(look.pitch, -24, 24) : clamp(look.pitch, -78, 78);
   if (map) look.yaw = clamp(look.yaw, -50, 50);
-  look.zoom = map ? clamp(look.zoom, 0.35, 1.25) : clamp(look.zoom, 0.5, 2.6);
+  look.zoom = map ? clamp(look.zoom, 0.35, 1.25) : clamp(look.zoom, 0.4, FARTHEST);
 };
 
 /** Between two shots, `k` 0 to 1. */
@@ -116,13 +124,14 @@ export function flightSeconds(from: World | null, to: World | null): number {
 
 /**
  * The rocket in the camera's own frame. `flying` 0 parks it in the corner; 1 puts it in front, small
- * and pointing the way it goes. Kept close to the camera so no world ever comes between.
+ * and pointing the way it goes. On a wide map it waits in the empty corner, off the worlds. Kept close to the camera so no world ever comes between.
  */
-export function rocketSpot(room: Room, distance: number, flying: number, heading: number): { position: THREE.Vector3; tilt: number; scale: number } {
+export function rocketSpot(room: Room, distance: number, flying: number, heading: number, map = 0): { position: THREE.Vector3; tilt: number; scale: number } {
   const depth = distance * 0.3;
   const halfH = depth * TAN, halfW = (halfH * room.width) / room.height;
   const tall = isTall(room);
-  const x = lerp((tall ? 0.7 : 0.72) * halfW, 0, flying), y = (lerp(tall ? 0.36 : 0.3, -0.16, flying)) * halfH;
+  const parkX = tall ? 0.7 : lerp(0.72, -0.76, map), parkY = tall ? 0.36 : lerp(0.3, -0.62, map);
+  const x = lerp(parkX * halfW, 0, flying), y = lerp(parkY, -0.16, flying) * halfH;
   return {
     position: new THREE.Vector3(x, y, -depth),
     tilt: lerp(0.42, heading, flying),

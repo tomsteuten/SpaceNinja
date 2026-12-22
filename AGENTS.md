@@ -25,7 +25,15 @@ the whole solar system to fly round, on real NASA and USGS maps. It shares no co
 - `journey.ts` poses the climb as pure functions of `lift` (0 garden, 1 space). It ends exactly at the
   solar system's own view of Earth; `main.ts` then swaps scenes with nothing moving.
 - `src/space/worlds.ts` is the data (sizes, orbits, tilts, facts), `system.ts` the scene, `view.ts` the
-  camera and flights, `ribbon.ts` the row of worlds, `maps/README.md` the map credits.
+  camera and flights, `mars.ts` the ground on Mars, `maps/README.md` the map credits.
+- **The map is the middle of everything** (owner found the first navigation confusing). Tap a world or
+  its name to go; the one arrow, always top left, comes back, as does zooming right out. After a launch
+  the view goes on to the map by itself. The one big button is always the rocket: up, land, or home.
+  Do not add a second way to say any of these.
+- **The point is mornings**: land somewhere in the dark and see the Sun come up there. A little Sun by
+  the name on the map is dim until that morning has been seen, then lit (kept in `localStorage`).
+  Going home always arrives just before dawn. Mars is the first; a new landing needs `land: true` in
+  `worlds.ts`, its own ground scene, and only what is true of that sky.
 - True: order, relative size, tilt, spin direction, which spins and orbits are faster. Squeezed:
   distances, the giants' sizes, day and year lengths. On the map only Mercury to Mars go round.
 - Haumea, Makemake and Eris have never been photographed close up; the game says their picture is a guess.

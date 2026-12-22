@@ -10,8 +10,12 @@ const state = (page: Page) => page.evaluate(() => (window as any).garden.state()
 /** Skip ahead, so a slow test machine does not have to draw every frame. */
 const run = (page: Page, seconds: number) => page.evaluate((s) => (window as any).garden.run(s), seconds);
 
-/** With reduced motion a trip is a short timed cut rather than a flight, so allow it a moment. */
-const settled = (page: Page, expected: object) => expect.poll(() => state(page)).toMatchObject(expected);
+/** With reduced motion a trip is a short timed cut rather than a flight, so allow it a moment. `run` stops
+ * the animation, so the picture and the names on it are then brought up to date. */
+const settled = async (page: Page, expected: object) => {
+  await expect.poll(() => state(page)).toMatchObject(expected);
+  await page.evaluate(() => (window as any).garden.draw());
+};
 
 async function drag(page: Page, from: [number, number], to: [number, number]) {
   await page.mouse.move(...from);
@@ -30,9 +34,9 @@ test('night falls, the rocket climbs, worlds are visited and the garden is still
 
   // Dragging back does nothing; dragging on brings the night.
   await drag(page, [width * 0.75, height * 0.3], [width * 0.3, height * 0.3]);
-  const back = await state(page);
-  expect(back.turn).toBeGreaterThanOrEqual(first);
-  expect(back.turn).toBeLessThan(first + 0.1);
+  const held = await state(page);
+  expect(held.turn).toBeGreaterThanOrEqual(first);
+  expect(held.turn).toBeLessThan(first + 0.1);
   await drag(page, [width * 0.3, height * 0.3], [width * 0.75, height * 0.3]);
   expect((await state(page)).day).toBe(false);
   await expect(page.locator('#words')).toContainText('Night time');
@@ -41,14 +45,19 @@ test('night falls, the rocket climbs, worlds are visited and the garden is still
   await run(page, 10);
   await settled(page, { travel: 1, focus: 'earth' });
 
-  // By the row of worlds, then by touching a world on the map.
-  await page.locator('[data-world=saturn]').click();
+  // The view goes on to the map by itself. From there a name, or the world itself, takes you anywhere.
+  const back = page.getByRole('button', { name: 'Back to all the worlds' });
+  const world = (name: string) => page.getByRole('navigation', { name: 'Worlds' }).getByRole('button', { name });
+  await run(page, 20);
+  await settled(page, { focus: null, flying: false });
+  await expect(back).toBeHidden();
+  await world('Saturn').click();
   await run(page, 6);
   await settled(page, { focus: 'saturn', flying: false, name: 'Saturn' });
-  await page.locator('[data-world=titan]').click();
+  await world('Titan').click();
   await run(page, 4);
   await settled(page, { focus: 'titan', flying: false });
-  await page.getByRole('button', { name: 'See all the planets' }).click();
+  await back.click();
   await run(page, 4);
   await settled(page, { focus: null, flying: false });
   const [x, y] = await page.evaluate(() => (window as any).garden.find('jupiter'));
@@ -56,14 +65,39 @@ test('night falls, the rocket climbs, worlds are visited and the garden is still
   await run(page, 6);
   await settled(page, { focus: 'jupiter', flying: false });
 
-  // Dragging in space looks round and leaves time alone.
+  // Dragging in space looks round and leaves time alone. Zooming right out is another way back.
   const before = await state(page);
   await drag(page, [width * 0.4, height * 0.45], [width * 0.6, height * 0.45]);
   const after = await state(page);
   expect(after.look.yaw).toBeLessThan(before.look.yaw - 5);
   expect(after.turn).toBe(before.turn);
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 200);
+  await run(page, 4);
+  await settled(page, { focus: null, flying: false });
 
-  await page.getByRole('button', { name: 'Fly home to the garden' }).click();
+  // Land on Mars in the dark, bring the morning, and see it remembered on the map.
+  await world('Mars').click();
+  await run(page, 6);
+  await settled(page, { focus: 'mars', flying: false });
+  await page.getByRole('button', { name: 'Land on Mars' }).click();
+  await run(page, 7);
+  await settled(page, { dive: 1, mornings: [] });
+  await drag(page, [width * 0.3, height * 0.3], [width * 0.6, height * 0.3]);
+  await settled(page, { mornings: ['mars'] });
+  await expect(page.locator('#words')).toContainText('Good morning, Mars');
+  await back.click();
+  await run(page, 12);
+  await settled(page, { focus: null, flying: false, dive: 0 });
+  await expect(world('Mars')).toHaveClass(/seen/);
+  await expect(page.locator('#words')).toContainText('You saw morning on Mars');
+
+  // Home is through Earth, and always in time for the Sun to come up.
+  await world('Earth').click();
+  await run(page, 6);
+  await settled(page, { focus: 'earth', flying: false });
+  await page.getByRole('button', { name: 'Fly home to the garden', exact: true }).click();
   await run(page, 14);
   await settled(page, { travel: 0, heading: 0 });
+  await run(page, 6);
+  await settled(page, { day: true, mornings: ['mars', 'earth'] });
 });

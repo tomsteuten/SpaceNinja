@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { frameFor } from '../garden/journey';
+import { landingPose } from './mars';
 import type { Body } from './system';
 import { between, eyeOf, FIRST, FOV, MAP_LOOK, mapShot, worldShot, type Room, type Shot } from './view';
 import { daySeconds, EARTH_DAY, mapSize, moonsOf, PLANETS, reach, shownSize, turnsInTwoYears, WORLDS, worldOf } from './worlds';
@@ -32,8 +34,9 @@ describe('the worlds', () => {
       expect(PLANETS[i]!.year).toBeGreaterThan(PLANETS[i - 1]!.year);
     }
     for (const w of WORLDS) {
+      if (w.id === 'earth') continue; // drawn by garden/sky.ts from its own maps
       expect(existsSync(new URL(`./maps/${w.id}-small.jpg`, import.meta.url)), w.id).toBe(true);
-      if (w.id !== 'earth') expect(existsSync(new URL(`./maps/${w.id}.jpg`, import.meta.url)), w.id).toBe(true);
+      expect(existsSync(new URL(`./maps/${w.id}.jpg`, import.meta.url)), w.id).toBe(true);
     }
   });
 
@@ -76,6 +79,18 @@ describe('the camera in space', () => {
     }
   });
 
+  it('keeps every moon of a visited planet in the picture, so it can be tapped', () => {
+    for (const room of ROOMS) for (const p of PLANETS) {
+      const body = bodyOf(p.id), camera = lensFor(worldShot(body, { ...FIRST, pitch: p.from ?? FIRST.pitch }, room), room);
+      for (const m of moonsOf(p.id)) for (let a = 0; a < 360; a += 10) {
+        const lean = ((m.id === 'moon' ? 0 : p.lean) * Math.PI) / 180, t = (a * Math.PI) / 180, r = m.orbit * body.radius;
+        const at = new Vector3(Math.cos(t) * r, 0, Math.sin(t) * r).applyAxisAngle(new Vector3(0, 0, 1), lean).add(body.position).project(camera);
+        expect(Math.abs(at.x), `${m.id} at ${a}`).toBeLessThan(1);
+        expect(Math.abs(at.y), `${m.id} at ${a}`).toBeLessThan(1);
+      }
+    }
+  });
+
   it('fits the whole system on every screen', () => {
     for (const room of ROOMS) {
       const camera = lensFor(mapShot(MAP_LOOK, room), room);
@@ -98,6 +113,22 @@ describe('the camera in space', () => {
         expect(now.centre.distanceTo(before.centre) / before.distance).toBeLessThan(0.06);
         before = now;
       }
+    }
+  });
+});
+
+describe('standing on Mars', () => {
+  it('comes down from high up to the same view as in the garden, without a jump', () => {
+    const framing = frameFor(4 / 3);
+    const end = landingPose(1, framing);
+    expect(end.position.distanceTo(framing.eye)).toBeCloseTo(0);
+    expect(end.rocketY).toBe(0);
+    expect(landingPose(0, framing).rocketY).toBeGreaterThan(20);
+    for (let i = 1; i <= 100; i++) {
+      const a = landingPose((i - 1) / 100, framing), b = landingPose(i / 100, framing);
+      expect(b.position.y).toBeLessThanOrEqual(a.position.y);
+      expect(b.rocketY).toBeLessThanOrEqual(a.rocketY);
+      expect(b.position.distanceTo(a.position)).toBeLessThan(1.5);
     }
   });
 });

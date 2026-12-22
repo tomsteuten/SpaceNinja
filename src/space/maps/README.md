@@ -5,7 +5,7 @@ the way there). Made from the originals by `scripts/prepare-world-maps.py`.
 
 | Maps | From | Terms |
 |---|---|---|
-| Mercury, Venus (clouds), Moon, Mars, Jupiter, Saturn, Saturn's rings, Uranus, Neptune, Sun, small Earth | [Solar System Scope](https://www.solarsystemscope.com/textures/), based on NASA elevation and imagery | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resized; Mars made less red |
+| Mercury, Venus (clouds), Moon, Mars, Jupiter, Saturn, Saturn's rings, Uranus, Neptune, Sun | [Solar System Scope](https://www.solarsystemscope.com/textures/), based on NASA elevation and imagery | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resized; Mars made less red |
 | **Haumea, Makemake, Eris** | Solar System Scope. **Artists' ideas: nobody has photographed these close up.** The game says so. | CC BY 4.0, resized |
 | Io, Europa, Ganymede, Callisto | [USGS Astrogeology](https://astrogeology.usgs.gov/), Voyager and Galileo mosaics (NASA/JPL/USGS) | Public domain |
 | Titan, Rhea, Iapetus | USGS, Cassini and Voyager mosaics (NASA/JPL/Space Science Institute/USGS) | Public domain, please credit |

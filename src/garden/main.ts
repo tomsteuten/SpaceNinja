@@ -2,9 +2,12 @@
  * "Why does the Sun go down?" A garden, a rocket and the whole solar system.
  *
  * In the garden the Sun crosses the sky, always the way it really goes. The rocket climbs without a
- * cut until Earth is a ball, still turning by the same number, and from there the child can fly to
- * any world. Two scenes meet at the top of the climb: the garden's (its own frame, see turning.ts)
- * and the solar system's (src/space). The camera is worked out in one and carried into the other.
+ * cut until Earth is a ball, still turning by the same number. Then the map of the whole system is the
+ * middle of everything: tap a world to go to it, and the one back arrow returns to the map. On some
+ * worlds the rocket can land, to see the Sun come up there; coming home is always just before dawn.
+ *
+ * Two scenes meet at the top of the climb: the garden's (its own frame, see turning.ts) and the solar
+ * system's (src/space). The camera is worked out in one and carried into the other.
  */
 import * as THREE from 'three';
 import './garden.css';
@@ -16,7 +19,7 @@ import rocketPicture from '../pictures/rocket.svg?raw';
 import housePicture from '../pictures/house.svg?raw';
 import handPicture from '../pictures/hand.svg?raw';
 import speakerPicture from '../pictures/speaker.svg?raw';
-import planetPicture from '../pictures/planet.svg?raw';
+import astronautPicture from '../pictures/astronaut.svg?raw';
 import sunPicture from '../pictures/sun.svg?raw';
 import { deviceHome } from './homes';
 import { createGarden } from './garden';
@@ -25,24 +28,32 @@ import { createSound, type Line } from './sound';
 import { frameFor, pose, type Arrival } from './journey';
 import { EARTH_R, hourAngle, isDay, spaceToGarden, sunDirection, turnAt } from './turning';
 import { createSystem, mapUrl } from '../space/system';
-import { between, clampLook, eyeOf, FIRST, flightSeconds, FOV, isTall, MAP_LOOK, mapShot, rocketSpot, worldShot, type Look, type Room, type Shot } from '../space/view';
-import { createRibbon } from '../space/ribbon';
-import { EARTH_DAY, PLANETS, worldOf, type World } from '../space/worlds';
+import { between, clampLook, eyeOf, FARTHEST, FIRST, flightSeconds, FOV, isTall, MAP_LOOK, mapShot, rocketSpot, worldShot, type Look, type Room, type Shot } from '../space/view';
+import { createMars } from '../space/mars';
+import { EARTH_DAY, WORLDS, worldOf, type World } from '../space/worlds';
 
 const { smoothstep, lerp, clamp } = THREE.MathUtils;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('view'), words = $('words'), fly = $<HTMLButtonElement>('fly'), speaker = $<HTMLButtonElement>('sound'), hand = $('hand'), cover = $('cover');
-const homeButton = $('home'), mapButton = $('map'), homePin = $('homepin'), sunPin = $('sunpin'), names = $('names'), worldsBar = $('worlds');
-fly.innerHTML = rocketPicture;
+const back = $('back'), homePin = $('homepin'), names = $('names'), haze = $('haze');
 speaker.innerHTML = speakerPicture;
 hand.innerHTML = handPicture;
-homeButton.innerHTML = homePin.innerHTML = housePicture;
-mapButton.innerHTML = planetPicture;
-sunPin.innerHTML = sunPicture;
+homePin.innerHTML = housePicture;
+back.innerHTML = '<svg viewBox="0 0 32 32" fill="none" stroke="#2d5fd0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M27 16H6M15 6 5 16l10 10"/></svg>';
 
 const UP_SECONDS = 8, DOWN_SECONDS = 6.5, IGNITION = 0.9;
 /** The garden's day when nobody touches it, and the map's year, in seconds. */
 const GARDEN_DAY = 100, MAP_YEAR = 12;
+/** A landing or take-off, in seconds, and how much of it is spent in space before the dusty air. */
+const DIVE_SECONDS = 6, AIR = 0.4;
+/** Landings and homecomings are at this hour: dark, with the Sun about to rise. */
+const BEFORE_DAWN = 5.1;
+
+/** Where the child has seen the Sun come up, kept between visits if the browser allows. */
+const MORNINGS = 'spaceninja:mornings';
+function loadMornings(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(MORNINGS) ?? '[]') as string[]); } catch { return new Set(); }
+}
 
 function start() {
   const home = deviceHome();
@@ -64,6 +75,8 @@ function start() {
   const system = createSystem(home, maps);
   const earth = system.bodies.get('earth')!;
   const sound = createSound();
+  let mars: ReturnType<typeof createMars> | null = null; // built on the first landing
+  const mornings = loadMornings();
 
   let turn = turnAt(15.4);
   let spin = 0; // radians a second, left over from a drag
@@ -74,9 +87,15 @@ function start() {
   let shown = 0; // the rest of the solar system fades in once Earth is a ball
   let framing = frameFor(1);
   const size = new THREE.Vector2();
-  const room: Room = { width: 1, height: 1, clearHeight: 1, raise: 0 };
+  // Room for the picture beside a world and on the map, which has no big button.
+  const room: Room = { width: 1, height: 1, clearHeight: 1, raise: 0 }, mapRoom: Room = { ...room };
   let time = 0, idle = 0, visit = 0;
-  let nights = 0, tried = false, looked = false;
+  let nights = 0, tried = false, looked = false, marsTried = false;
+  let tour = false; // after a launch the view pulls back to the map by itself
+  let mapVisits = 0;
+  let marsTurn = 0, dive = 0, diving: 0 | 1 = 0; // 1 is standing on Mars
+  let news = ''; // something to say on the next look at the map
+  let dawn: { turn: number; look: Look; k: number } | null = null; // Earth turning to morning before the trip down
 
   const resize = () => {
     const w = innerWidth, h = innerHeight;
@@ -87,9 +106,11 @@ function start() {
     framing = frameFor(w / h);
     // What the words and the row of worlds leave free.
     const tall = w < h, short = h < 480;
-    const below = tall ? 200 : short ? 64 : 84, above = tall ? 20 : short ? 44 : 84;
-    room.width = w; room.height = h; room.clearHeight = h - below - above; room.raise = (below - above) / 2;
+    const fit = (r: Room, above: number, below: number) => Object.assign(r, { width: w, height: h, clearHeight: h - below - above, raise: (below - above) / 2 });
+    fit(room, tall ? 90 : short ? 50 : 84, tall ? 230 : short ? 10 : 112);
+    fit(mapRoom, tall ? 24 : short ? 50 : 84, tall ? 124 : 14);
   };
+  addEventListener('resize', () => labels.forEach((l) => { l.wide = 0; }));
   addEventListener('resize', resize);
   resize();
 
@@ -99,17 +120,20 @@ function start() {
   let look: Look = { ...FIRST };
   interface Flight { from: World | null; shot: Shot; k: number; seconds: number; map: number; heading: number }
   let flight: Flight | null = null;
-  let descend = false; // go down to the garden as soon as Earth is reached
   const looks = { yaw: 0, pitch: 0 }; // drifting on after a drag
+  const onMars = () => dive === 1 && diving === 1;
+  /** Nothing is under way, so a tap may start something. */
+  const free = () => travel === 1 && heading === 1 && dive === diving && !dawn;
 
   /** Earth is met on the side the garden is on, half in day and half in night. */
   const firstLook = (w: World): Look => (w.id === 'earth' ? { yaw: hourAngle(turn) >= 0 ? 72 : -72, pitch: 20 * side, zoom: 1 } : { ...FIRST, pitch: w.from ?? FIRST.pitch });
-  const target = (): Shot => (focus ? worldShot(system.bodies.get(focus.id)!, look, room) : mapShot(look, room));
+  const target = (): Shot => (focus ? worldShot(system.bodies.get(focus.id)!, look, room) : mapShot(look, mapRoom));
   const shot = (): Shot => (flight ? between(flight.shot, target(), flight.k) : target());
   const mapness = () => {
     const to = focus ? 0 : 1;
     return flight ? lerp(flight.map, to, smoothstep(flight.k, 0.1, 0.9)) : to;
   };
+  const raise = () => lerp(room.raise, mapRoom.raise, mapness());
   const flying = () => (flight ? Math.sin(Math.PI * clamp(flight.k * 1.04 - 0.02, 0, 1)) ** 0.6 : 0);
 
   /* --- Words and buttons ------------------------------------------------------------------------ */
@@ -129,22 +153,37 @@ function start() {
     sound.wake();
     if (spoken) sound.say(spoken); else sound.read(`${title.textContent}. ${body.textContent}`.replace(/^\. /, ''));
   });
-  const ribbon = createRibbon(worldsBar, (w) => goTo(w));
-  const labels = PLANETS.map((w) => {
-    const span = names.appendChild(document.createElement('span'));
-    span.textContent = w.name;
-    return { span, body: system.bodies.get(w.id)! };
+  const labels = WORLDS.map((w) => {
+    const button = names.appendChild(document.createElement('button'));
+    button.type = 'button';
+    button.textContent = w.name;
+    if (w.land || w.id === 'earth') button.insertAdjacentHTML('beforeend', w.land ? sunPicture : housePicture);
+    button.classList.toggle('morning', !!w.land);
+    button.addEventListener('click', () => goTo(w));
+    return { button, world: w, body: system.bodies.get(w.id)!, wide: 0, over: !w.parent && w.at > 0 || w.id === 'sun' };
   });
+  /** Everything on the screen that depends on where we are. */
   const dress = () => {
-    const settled = travel === heading;
-    document.body.classList.toggle('ground', settled && !heading);
-    document.body.classList.toggle('space', settled && !!heading);
-    document.body.classList.toggle('mapped', !focus && !flight);
-    mapButton.setAttribute('aria-pressed', String(!focus));
-    ribbon.show(focus);
+    const garden = travel === 0 && heading === 0, space = free(), ground = onMars();
+    const still = space && !flight;
+    const landing = still && !ground && (focus?.id === 'earth' || !!focus?.land);
+    document.body.classList.toggle('trip', garden || ground || landing);
+    document.body.classList.toggle('canback', space && !!focus);
+    document.body.classList.toggle('named', still && !ground);
+    fly.innerHTML = landing ? (focus!.id === 'earth' ? housePicture : astronautPicture) : rocketPicture;
+    fly.setAttribute('aria-label', !landing ? 'Fly up to space' : focus!.id === 'earth' ? 'Fly home to the garden' : `Land on ${focus!.name}`);
+    for (const { button, world } of labels) {
+      button.classList.toggle('seen', mornings.has(world.id));
+      button.hidden = focus ? world.parent !== focus.id : !!world.parent;
+    }
   };
   const nudge = (yes: boolean) => fly.classList.toggle('next', yes);
   show('Watch the Sun. Drag it to make the day go faster.');
+
+  const sawMorning = (id: string) => {
+    mornings.add(id);
+    try { localStorage.setItem(MORNINGS, JSON.stringify([...mornings])); } catch { /* it still counts until the page closes */ }
+  };
 
   const cut = (then: () => void) => {
     cover.classList.add('cut');
@@ -160,8 +199,9 @@ function start() {
     ignition = to && travel === 0 ? IGNITION : 0;
     spin = 0;
     grip.clear();
-    descend = false;
     nudge(false);
+    dawn = null;
+    tour = !!to;
     if (to && travel === 0) {
       // Come out over the side the garden is on, with day on one half and night on the other.
       focus = worldOf('earth');
@@ -169,17 +209,18 @@ function start() {
       flight = null;
       shown = 0;
     }
-    show(to ? 'Up, up, up!' : 'Back down to the garden');
+    show(to ? 'Up, up, up!' : 'Home in time for morning!');
     dress();
     if (calm.matches) cut(() => { if (heading === to) { ignition = 0; travel = to; arrived(); } });
   };
 
   const goTo = (to: World | null) => {
-    if (travel !== 1 || heading !== 1) return;
+    if (!free() || onMars()) return;
     sound.wake();
+    tour = false;
+    nudge(false);
     if (to === focus) { if (!flight) welcome(); return; }
     const from = focus, before = shot(), map = mapness();
-    descend = false;
     looks.yaw = looks.pitch = 0;
     focus = to;
     look = to ? firstLook(to) : { ...MAP_LOOK };
@@ -196,24 +237,85 @@ function start() {
   const land = () => {
     flight = null;
     dress();
-    if (descend) launch(0); else welcome();
+    welcome();
   };
   const welcome = () => {
     visit = 0; idle = 0;
-    if (!focus) show('Every world goes round the Sun. Once round is one year.', undefined, 'The solar system');
-    else show(focus.painted ? `${focus.fact} This picture is a guess!` : focus.fact, focus.line, focus.name);
-  };
-  const goHome = () => {
-    if (travel !== 1 || heading !== 1) return;
-    if (focus?.id === 'earth' && !flight) launch(0);
-    else { if (focus?.id !== 'earth') goTo(worldOf('earth')); descend = true; }
+    if (!focus) {
+      mapVisits++;
+      const next = WORLDS.find((w) => w.land && !mornings.has(w.id));
+      if (news) show(news);
+      else if (mapVisits === 1) show('You can tap any world to fly there.', 'any');
+      else if (next && mapVisits % 2 === 0) show(`See the little Sun by ${next.name}? You can land there!`);
+      else show('Every world goes round the Sun. Once round is one year.');
+      news = '';
+      return;
+    }
+    show(focus.painted ? `${focus.fact} This picture is a guess!` : focus.fact, focus.line, focus.name);
+    nudge(!!focus.land || (focus.id === 'earth' && mornings.has('mars')));
   };
 
-  fly.addEventListener('click', () => launch(1));
-  homeButton.addEventListener('click', goHome);
+  /** Down to Mars, or up from it. */
+  const dropTo = (to: 0 | 1) => {
+    if (!free() || flight || diving === to) return;
+    sound.wake();
+    sound.hush();
+    nudge(false);
+    diving = to;
+    looks.yaw = looks.pitch = spin = 0;
+    grip.clear();
+    if (to) {
+      mars ??= createMars(maps);
+      renderer.compile(mars.scene, camera);
+      marsTurn = turnAt(BEFORE_DAWN);
+      marsTried = false;
+    }
+    show(to ? 'Down we go!' : 'Up, up, up!');
+    dress();
+    if (calm.matches) cut(() => { if (diving === to) { dive = to; touched(); } });
+  };
+  const touched = () => {
+    idle = 0;
+    dress();
+    if (diving) show('It is still dark on Mars. See the bright star? That is Earth, our home!', undefined, 'Mars');
+    else goTo(null); // straight back to the map
+  };
+  /** The Sun has crossed the horizon on Mars. */
+  const marsCrossed = (day: boolean) => {
+    sound.chime(day);
+    if (!day) { show('Sunset! On Mars it glows blue.', undefined, 'Mars'); return; }
+    if (!mornings.has('mars')) news = 'You saw morning on Mars! Now its little Sun shines.';
+    sawMorning('mars');
+    show('Good morning, Mars! The Sun looks smaller here, because it is further away.', undefined, 'Mars');
+    nudge(true);
+  };
+
+  /** Home, always in time for the Sun to come up: Earth turns on to the end of the night first. */
+  const goHome = () => {
+    if (!free() || flight || focus?.id !== 'earth') return;
+    sound.wake();
+    nudge(false);
+    tour = false;
+    looks.yaw = looks.pitch = 0;
+    const ahead = THREE.MathUtils.euclideanModulo(turnAt(BEFORE_DAWN) - turn, Math.PI * 2);
+    if (calm.matches) { turn += ahead; look = firstLook(focus); launch(0); return; }
+    dawn = { turn, look: { ...look }, k: 0 };
+    show('Earth is turning your house to the morning!');
+    dress();
+  };
+  const goBack = () => {
+    if (onMars()) dropTo(0);
+    else if (focus) goTo(null);
+  };
+
+  fly.addEventListener('click', () => {
+    if (travel === 0) launch(1);
+    else if (onMars()) dropTo(0);
+    else if (focus?.land) dropTo(1);
+    else goHome();
+  });
   homePin.addEventListener('click', goHome);
-  sunPin.addEventListener('click', () => goTo(worldOf('sun')));
-  mapButton.addEventListener('click', () => goTo(null));
+  back.addEventListener('click', goBack);
   speaker.addEventListener('click', () => {
     sound.wake();
     speaker.setAttribute('aria-pressed', String(sound.toggle()));
@@ -223,16 +325,19 @@ function start() {
     idle = 0;
     dress();
     if (heading) welcome();
-    else show(isDay(turn) ? 'Daytime in the garden' : 'Night time in the garden');
+    else {
+      tried = true; // no waiting: the Sun is on its way
+      show('Still dark in the garden. Here comes the Sun!');
+    }
   };
 
   /** The garden has just been carried across the line between day and night. */
   const crossed = (day: boolean) => {
     if (travel === 0 && heading === 0) {
       sound.chime(day);
-      if (day) { show('Good morning! The Sun is back.'); nudge(true); }
+      if (day) { sawMorning('earth'); show('Good morning! The Sun did not move. Earth turned back to it.'); nudge(true); }
       else { show('Night time! Where did the Sun go? Fly up and see!'); nudge(true); }
-    } else if (travel === 1 && heading === 1 && focus?.id === 'earth' && !flight && visit > 9) {
+    } else if (travel === 1 && heading === 1 && focus?.id === 'earth' && !flight && !dawn && visit > 9) {
       nights++;
       if (nights < 5) sound.chime(day);
       show(day ? 'Good morning, house! Earth has turned you back to the Sun.' : 'Night time at your house. The Sun is still shining on the other side.', undefined, 'Earth');
@@ -244,17 +349,33 @@ function start() {
   const point = new THREE.Vector2();
   const grip = new Map<number, { x: number; y: number; at: number; moved: number }>();
   let pinch = 0, tapping = false;
+  /** Where the Sun crosses the sky, a drag pulls it along. */
+  const underSky = () => travel === 0 || onMars();
+  /** South of its equator the Sun crosses from right to left. Mars keeps to the child's own side. */
+  const marsLat = 18 * side;
   const turnBy = (delta: number) => {
     const was = isDay(turn);
     turn += Math.max(0, delta); // time only goes one way
     if (isDay(turn) !== was) crossed(!was);
   };
+  const marsTurnBy = (delta: number) => {
+    const was = isDay(marsTurn);
+    marsTurn += Math.max(0, delta);
+    if (isDay(marsTurn) !== was) marsCrossed(!was);
+  };
   const spread = () => { const [a, b] = [...grip.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
-  const zoomBy = (factor: number) => { look.zoom *= factor; clampLook(look, !focus); idle = 0; };
+  const zoomBy = (factor: number) => {
+    if (!free() || onMars() || flight) return;
+    idle = 0;
+    // Zooming right out of a world is another way back to the map.
+    if (focus && look.zoom * factor > FARTHEST) { grip.clear(); goTo(null); return; }
+    look.zoom *= factor;
+    clampLook(look, !focus);
+  };
 
   canvas.addEventListener('pointerdown', (e) => {
     sound.wake();
-    if (travel !== heading) return;
+    if (travel !== heading || dive !== diving || dawn) return;
     grip.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, moved: 0 });
     tapping = grip.size === 1;
     pinch = spread();
@@ -268,13 +389,13 @@ function start() {
     g.x = e.clientX; g.y = e.clientY; g.at = e.timeStamp;
     g.moved += Math.abs(dx) + Math.abs(dy);
     if (g.moved > 12) tapping = false;
-    if (!travel) {
+    if (underSky()) {
       // The Sun keeps up with the finger: its whole daytime path is twice `sky.side` wide.
       const half = Math.atan(Math.tan((framing.groundFov * Math.PI) / 360) * (innerWidth / innerHeight));
       const delta = Math.max(0, (dx / (innerWidth * (framing.sky.side / half))) * Math.PI * side);
       spin = clamp(spin * 0.6 + (delta / dt) * 0.4, 0, 3);
-      if (g.moved > 12 && delta > 0) { idle = 0; tried = true; }
-      turnBy(delta);
+      if (g.moved > 12 && delta > 0) { idle = 0; if (travel) marsTried = true; else tried = true; }
+      if (travel) marsTurnBy(delta); else turnBy(delta);
     } else if (grip.size > 1) {
       const now = spread();
       if (pinch > 0 && now > 0) zoomBy(pinch / now);
@@ -299,6 +420,7 @@ function start() {
     spin = looks.yaw = looks.pitch = 0;
     ray.setFromCamera(point.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
     if (!travel) { if (ray.intersectObject(garden.rocket.group, true).length) launch(1); return; }
+    if (onMars()) { if (ray.intersectObject(mars!.rocket.group, true).length) dropTo(0); return; }
     // The camera is left in the garden's frame after drawing; worlds are found in their own.
     seeSystem(shot());
     ray.setFromCamera(point, camera);
@@ -309,16 +431,17 @@ function start() {
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    if (travel === 1 && heading === 1) zoomBy(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016));
+    zoomBy(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016));
   }, { passive: false });
   addEventListener('keydown', (e) => {
     const x = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, y = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
-    if ((!x && !y) || travel !== heading) return;
+    if (e.key === 'Escape') goBack();
+    if ((!x && !y) || travel !== heading || dive !== diving || dawn) return;
     sound.wake();
     e.preventDefault();
     idle = 0;
-    if (travel) { looks.yaw = x * 60; looks.pitch = y * 40; looked = true; }
-    else if (x) { spin = 0.9; tried = true; } // either arrow hurries the Sun along
+    if (!underSky()) { looks.yaw = x * 60; looks.pitch = y * 40; looked = true; }
+    else if (x) { spin = 0.9; if (travel) marsTried = true; else tried = true; } // either arrow hurries the Sun along
   });
   document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
 
@@ -326,57 +449,63 @@ function start() {
   const spot = new THREE.Vector3();
   const pinAt = (el: HTMLElement, x: number, y: number) => { el.style.transform = `translate(${x}px, ${y}px)`; };
   const updateHand = () => {
-    const wanted = travel === heading && !flight && !grip.size && (travel ? focus && !looked && idle > 7 : idle > (tried ? 20 : 3));
+    const wanted = travel === heading && !flight && !grip.size && dive === diving && !dawn && (underSky() ? idle > ((travel ? marsTried : tried) ? 20 : travel ? 5 : 3) : focus && !looked && idle > 7);
     hand.classList.toggle('on', !!wanted);
     if (!wanted) return;
     const k = calm.matches ? 0.5 : (time * 0.42) % 1, slide = smoothstep(k, 0.12, 0.8);
     let x: number, y: number;
-    if (travel) { x = innerWidth * (0.36 + slide * 0.28); y = room.clearHeight * 0.5 + (innerHeight - room.clearHeight) / 2 - room.raise; }
+    if (!underSky()) { x = innerWidth * (0.36 + slide * 0.28); y = room.clearHeight * 0.5 + (innerHeight - room.clearHeight) / 2 - room.raise; }
     else {
-      const ahead = isDay(turn) ? turn : turnAt(12);
+      // From the Sun, or over a dark sky from where it will come up.
+      const now = travel ? marsTurn : turn, ahead = isDay(now) ? now : turnAt(8);
       spot.copy(sunDirection(ahead + slide * 0.75, home.lat, framing.sky, 0)).multiplyScalar(1000).add(camera.position).project(camera);
       x = ((spot.x + 1) / 2) * innerWidth; y = ((1 - spot.y) / 2) * innerHeight;
     }
     pinAt(hand, x, y);
     hand.style.opacity = String(calm.matches ? 1 : Math.min(1, k * 8, (1 - k) * 6));
   };
-  /** Names on the map, the Sun's direction, and the house on Earth. Uses the system's camera. */
-  const updatePins = () => {
-    const inSpace = travel === 1 && heading === 1;
-    if (inSpace && !focus && !flight) {
-      const tall = isTall(room);
-      const pixels = innerHeight / 2 / Math.tan((FOV * Math.PI) / 360);
-      for (const { span, body: b } of labels) {
-        const depth = spot.copy(b.position).applyMatrix4(camera.matrixWorldInverse).z;
-        spot.copy(b.position).project(camera);
-        const x = ((spot.x + 1) / 2) * innerWidth, y = ((1 - spot.y) / 2) * innerHeight, r = (b.viewRadius / b.radius > 1.5 ? 1.5 : 1) * (b.radius / -depth) * pixels + 5;
-        // Neighbours lie to alternate sides of the line, so names go outwards and stay apart.
-        const over = b.world.at > 0;
-        span.style.transform = tall
-          ? `translate(${over ? x + r : x - r}px, ${y}px) translate(${over ? 0 : -100}%, -50%)`
-          : `translate(${x}px, ${over ? y - r : y + r}px) translate(-50%, ${over ? -100 : 0}%)`;
-      }
+  type Box = { l: number; t: number; r: number; b: number };
+  const hits = (a: Box, b: Box) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+  /** Names beside the worlds you can tap: planets on the map, or a visited planet's moons. Uses the system's camera. */
+  const updateNames = () => {
+    if (!free() || flight || onMars()) return;
+    const tall = isTall(room), pixels = innerHeight / 2 / Math.tan((FOV * Math.PI) / 360);
+    const place = (p: THREE.Vector3) => {
+      const depth = -spot.copy(p).applyMatrix4(camera.matrixWorldInverse).z;
+      spot.copy(p).project(camera);
+      return { x: ((spot.x + 1) / 2) * innerWidth, y: ((1 - spot.y) / 2) * innerHeight, depth };
+    };
+    const parent = focus && { ...place(system.bodies.get(focus.id)!.position), r: system.bodies.get(focus.id)!.radius };
+    const sunAt = place(system.bodies.get('sun')!.position), high = tall ? 17 : 15;
+    // Names keep clear of each other and of every world in the picture.
+    const taken: Box[] = labels.filter((l) => !l.button.hidden).map(({ body: b }) => {
+      const { x, y, depth } = place(b.position), r = (b.radius / depth) * pixels - 1;
+      return { l: x - r, t: y - r, r: x + r, b: y + r };
+    });
+    for (const label of labels) {
+      const { button, world, body: b } = label;
+      if (button.hidden) continue;
+      const { x, y, depth } = place(b.position), r = (b.viewRadius / b.radius > 1.5 && !focus ? 1.5 : 1) * (b.radius / depth) * pixels + 2;
+      // Behind its planet a moon cannot be seen, so neither can its name.
+      const lost = parent && depth > parent.depth && Math.hypot(x - parent.x, y - parent.y) < (parent.r / parent.depth) * pixels;
+      button.style.visibility = lost ? 'hidden' : '';
+      if (lost) continue;
+      if (!label.wide) label.wide = button.offsetWidth;
+      const half = label.wide / 2;
+      // Names keep to the outside of the map, and swap sides rather than sit on another name.
+      const spots = tall && !focus && world.id !== 'sun'
+        ? (x > sunAt.x ? [1, -1] : [-1, 1]).map((d) => ({ x: x + d * (r + half), y }))
+        : (label.over ? [-1, 1, -2] : [1, -1, 2]).map((d) => ({ x, y: y + Math.sign(d) * (r + high * (Math.abs(d) > 1 ? 2.2 : 1)) }));
+      const boxes = spots.map((q) => ({ l: q.x - half, t: q.y - 9, r: q.x + half, b: q.y + 9 }));
+      const best = Math.max(0, boxes.findIndex((box) => !taken.some((o) => hits(o, box))));
+      const q = spots[best]!;
+      taken.push(boxes[best]!);
+      button.style.transform = `translate(${q.x}px, ${q.y}px) translate(-50%, -50%)`;
     }
-    const sunShows = inSpace && !!focus && !flight && focus.id !== 'sun';
-    let hidden = true;
-    if (sunShows) {
-      spot.set(0, 0, 0).applyMatrix4(camera.matrixWorldInverse);
-      const behind = spot.z > 0;
-      const flat = spot.clone();
-      spot.applyMatrix4(camera.projectionMatrix);
-      if (behind || Math.abs(spot.x) > 1 || Math.abs(spot.y) > 1) {
-        hidden = false;
-        const l = Math.hypot(flat.x, flat.y) || 1, dx = flat.x / l, dy = -flat.y / l;
-        const cx = innerWidth / 2, cy = innerHeight / 2 - room.raise, hx = cx - (innerHeight < 480 ? 105 : 40), hy = room.clearHeight / 2 - 30;
-        const reach = Math.min(hx / Math.max(Math.abs(dx), 1e-3), hy / Math.max(Math.abs(dy), 1e-3));
-        pinAt(sunPin, cx + dx * reach, cy + dy * reach);
-      }
-    }
-    sunPin.hidden = hidden;
   };
   /** Uses the garden's camera, with the garden at the origin. */
   const updateHomePin = () => {
-    let on = travel === 1 && heading === 1 && focus?.id === 'earth' && !flight;
+    let on = travel === 1 && heading === 1 && focus?.id === 'earth' && !flight && !dawn;
     if (on) {
       const d = camera.position.clone().normalize(), along = EARTH_CENTRE.dot(d);
       on = along < 0 || EARTH_CENTRE.lengthSq() - along * along > EARTH_R * EARTH_R; // not behind Earth
@@ -400,6 +529,20 @@ function start() {
       }
     }
     if (travel !== heading) return;
+    if (dive !== diving && !calm.matches) {
+      dive = clamp(dive + (diving ? dt : -dt) / DIVE_SECONDS, 0, 1);
+      if (dive === diving) touched();
+    }
+    if (dawn) {
+      dawn.k = Math.min(1, dawn.k + dt / 2.6);
+      const k = smoothstep(dawn.k, 0, 1), end = turnAt(BEFORE_DAWN);
+      turn = dawn.turn + THREE.MathUtils.euclideanModulo(end - dawn.turn, Math.PI * 2) * k;
+      // To the morning side, where the house will be.
+      const from = dawn.look, by = THREE.MathUtils.euclideanModulo(-72 - from.yaw + 180, 360) - 180;
+      look = { yaw: from.yaw + by * k, pitch: lerp(from.pitch, 20 * side, k), zoom: lerp(from.zoom, 1, k) };
+      if (dawn.k >= 1) launch(0);
+      return;
+    }
     if (!travel) {
       if (!grip.size) {
         const drift = idle > 3 || tried ? (Math.PI * 2) / GARDEN_DAY : 0;
@@ -407,6 +550,11 @@ function start() {
         turnBy(spin * dt);
       }
       return;
+    }
+    if (onMars() && !grip.size) {
+      const drift = idle > 4 || marsTried ? (Math.PI * 2) / GARDEN_DAY : 0;
+      spin = drift + (spin - drift) * Math.exp(-dt * 2.2);
+      marsTurnBy(spin * dt);
     }
     visit += dt;
     shown = Math.min(1, shown + dt / 1.6);
@@ -416,11 +564,13 @@ function start() {
       if (flight.k >= 1) land();
     }
     if (!focus && !flight) year += dt / MAP_YEAR;
-    if (!grip.size) {
+    if (!grip.size && !dive) {
       look.yaw += looks.yaw * dt; look.pitch += looks.pitch * dt;
       clampLook(look, !focus);
       looks.yaw *= Math.exp(-dt * 2.4); looks.pitch *= Math.exp(-dt * 2.4);
     }
+    if (focus?.land && !flight && dive === 0 && !diving && visit > 8 && visit - dt <= 8 && !mornings.has(focus.id)) show(`Shall we land on ${focus.name} and see the Sun come up?`, undefined, focus.name);
+    if (tour && focus && !flight && visit > 13 && idle > 5) goTo(null);
     if (focus?.id === 'earth' && !flight && visit > 6 && visit - dt <= 6) show('Watch. Earth is turning. That is day, and that is night.', 'turning', 'Earth');
   };
 
@@ -434,7 +584,7 @@ function start() {
     // A flight across the middle goes round the Sun, not through it.
     if (camera.position.length() < 12 * EARTH_R) camera.position.setLength(12 * EARTH_R);
     camera.quaternion.copy(s.quaternion);
-    lens(FOV, s.distance * 0.03, 1.2e6, room.raise);
+    lens(FOV, s.distance * 0.03, 1.2e6, raise());
   };
 
   /* Carrying a pose from the solar system into the garden's frame. */
@@ -452,8 +602,27 @@ function start() {
   };
   const Z = new THREE.Vector3(0, 0, 1);
 
+  /** Falling towards a world: closer and round to its morning side. */
+  const falling = (): Shot => {
+    const k = smoothstep(dive / AIR, 0, 1), body = system.bodies.get(focus!.id)!;
+    const yaw = look.yaw + (THREE.MathUtils.euclideanModulo(-84 - look.yaw + 180, 360) - 180) * k;
+    return worldShot(body, { yaw, pitch: lerp(look.pitch, 4, k), zoom: look.zoom * Math.pow(0.27 / look.zoom, k) }, room);
+  };
+  const drawMars = () => {
+    const still = calm.matches, moving = dive !== diving, down = clamp((dive - AIR) / (1 - AIR), 0, 1);
+    const thrust = !moving ? 0 : diving ? 1 - smoothstep(down, 0.9, 1) : 1;
+    const { sunHeight } = mars!.update({ camera, framing, turn: marsTurn, lat: marsLat, down, thrust, time, still, ratio });
+    lens(framing.groundFov, 0.3, 2600, 0);
+    renderer.render(mars!.scene, camera);
+    sound.update(smoothstep(sunHeight, -0.1, 0.1), 0, thrust * 0.8);
+    homePin.hidden = true;
+    updateHand();
+  };
+
   const draw = (dt = 0) => {
     const still = calm.matches;
+    haze.style.opacity = String(calm.matches ? 0 : smoothstep(dive, AIR - 0.17, AIR) * (1 - smoothstep(dive, AIR, AIR + 0.22)));
+    if (dive > AIR) { renderer.clear(); drawMars(); return; }
     intoGarden();
     renderer.clear();
     if (travel < 1) {
@@ -480,16 +649,17 @@ function start() {
       sound.update(smoothstep(sunDir.y, -0.1, 0.1), 1 - smoothstep(travel, 0.05, 0.4), thrust);
       renderer.render(sky.scene, camera);
       renderer.render(garden.scene, camera);
-      updatePins();
     } else {
-      const s = shot(), map = mapness(), go = flying();
+      const s = dive > 0 ? falling() : shot(), map = mapness(), go = dive > 0 ? smoothstep(dive, 0, AIR * 0.6) : flying();
       seeSystem(s);
       system.update({ camera, turn, year, map, shown, time: still ? 0 : time, dt: still ? 0 : dt, ratio, size, focus: focus?.id ?? null, leaving: flight && flight.k < 0.75 ? flight.from?.id ?? null : null });
       renderer.render(system.scene, camera);
-      updatePins();
+      updateNames();
 
       // The same view again from the garden's side, for the rocket and the little house on Earth.
-      const spotted = rocketSpot(room, s.distance, go, flight?.heading ?? 0);
+      // Always between us and the world, however close that is.
+      const gap = focus && !flight ? s.distance - system.bodies.get(focus.id)!.radius : Infinity;
+      const spotted = rocketSpot(room, Math.min(s.distance, gap / 0.45), go, flight?.heading ?? 0, map);
       camera.position.copy(carried(camera.position));
       camera.quaternion.premultiply(carry);
       camera.updateMatrixWorld();
@@ -531,14 +701,16 @@ function start() {
   if (import.meta.env.DEV || import.meta.env.VITE_PLAYTEST) {
     (window as unknown as { garden: unknown }).garden = {
       /** Hold one moment still, for pictures and checks. */
-      hold(hour: number, lift: number, world?: string | null) {
+      hold(hour: number, lift: number, world?: string | null, marsHour?: number, down = 1) {
         renderer.setAnimationLoop(null);
         turn = turnAt(hour); travel = lift; heading = lift > 0 ? 1 : 0; spin = 0; time = 2; shown = 1; flight = null;
         focus = world === null ? null : worldOf(world ?? 'earth');
         look = focus ? firstLook(focus) : { ...MAP_LOOK };
         if (focus) { system.sharpen(focus.id); system.face(focus.id, look.yaw, 0); }
+        dive = diving = 0; dawn = null; tour = false;
+        if (marsHour !== undefined) { mars ??= createMars(maps); marsTurn = turnAt(marsHour); dive = down; diving = 1; }
         dress();
-        if (lift === 1) welcome();
+        if (lift === 1) { if (dive) touched(); else welcome(); }
         draw();
       },
       draw: () => draw(),
@@ -546,9 +718,9 @@ function start() {
       run(seconds: number) {
         renderer.setAnimationLoop(null);
         for (let t = 0; t < seconds; t += 1 / 30) step(1 / 30);
-        draw(1 / 30);
+        draw(Math.min(seconds, 4)); // sizes ease in as they are drawn
       },
-      state: () => ({ turn, travel, heading, day: isDay(turn), focus: focus?.id ?? null, flying: !!flight, year, look: { ...look }, words: body.textContent, name: title.textContent }),
+      state: () => ({ turn, travel, heading, day: isDay(turn), focus: focus?.id ?? null, flying: !!flight, dive, marsTurn, mornings: [...mornings], year, look: { ...look }, words: body.textContent, name: title.textContent }),
       /** Where a world is on the screen, for a test's finger. */
       find(id: string) {
         seeSystem(shot());
