@@ -1,13 +1,14 @@
 /**
  * The unbroken trip from the lawn to space: where the camera, rocket and Sun are at any point of it.
  *
- * Every pose is a pure function of `lift` (0 garden, 1 space), the turn and the screen shape, so the
- * trip can run either way, pause or be resized without drifting.
+ * Every pose is a pure function of `lift` (0 garden, 1 space), the turn, the screen shape and the
+ * view of Earth it ends at, so the trip can run either way, pause or be resized without drifting. At
+ * `lift` 1 it is exactly that view, and the solar system (src/space) takes over from there.
  */
 import * as THREE from 'three';
 import { EARTH_CENTRE } from './sky';
 import { ROCKET_SPOT } from './garden';
-import { EARTH_R as R, spaceToGarden, type SkyWindow } from './turning';
+import { EARTH_R as R, type SkyWindow } from './turning';
 
 const { smoothstep, lerp, DEG2RAD } = THREE.MathUtils;
 
@@ -15,9 +16,6 @@ export interface Framing {
   groundFov: number; spaceFov: number;
   eye: THREE.Vector3; pitch: number;
   sky: SkyWindow;
-  /** 0 puts the Sun at the left of the space picture (wide screens), 1 at the top (tall ones). */
-  tall: number;
-  halfW: number; halfH: number;
 }
 
 export function frameFor(aspect: number): Framing {
@@ -27,11 +25,9 @@ export function frameFor(aspect: number): Framing {
   const pitch = lerp(4.5, 6, tall) * DEG2RAD;
   // Step back on a narrow screen until the house and rocket both fit.
   const back = Math.max(16.5, lerp(7.4, 8.3, tall) / Math.tan(half));
-  const halfH = Math.max(1.75 * R, (1.36 * R) / aspect);
   return {
-    groundFov, spaceFov: 38, eye: new THREE.Vector3(0.9, 3.1, back), pitch, tall,
+    groundFov, spaceFov: 38, eye: new THREE.Vector3(0.9, 3.1, back), pitch,
     sky: { side: half * lerp(0.76, 0.9, tall), top: Math.min(0.62, ((groundFov / 2) * DEG2RAD + pitch) * 0.72) },
-    halfH, halfW: halfH * aspect,
   };
 }
 
@@ -42,34 +38,19 @@ export interface Pose {
   sunPosition: THREE.Vector3; sunRadius: number;
 }
 
+/** The view the trip ends at, in the garden's frame; the rocket is in the camera's. */
+export interface Arrival {
+  position: THREE.Vector3; quaternion: THREE.Quaternion;
+  sunPosition: THREE.Vector3; sunRadius: number;
+  rocket: { position: THREE.Vector3; tilt: number; scale: number };
+}
+
 const matrix = new THREE.Matrix4();
 function looking(from: THREE.Vector3, to: THREE.Vector3, up: THREE.Vector3): THREE.Quaternion {
   return new THREE.Quaternion().setFromRotationMatrix(matrix.lookAt(from, to, up));
 }
 
-export function pose(lift: number, turn: number, lat: number, f: Framing, sunDir: THREE.Vector3): Pose {
-  const toGarden = spaceToGarden(turn, lat);
-  const side = lat >= 0 ? 1 : -1;
-
-  /* In space: high enough over the garden's own pole that the garden is in view all the way round. */
-  const tilt = THREE.MathUtils.clamp(Math.abs(lat) + 34, 80, 87) * DEG2RAD * side;
-  const D = new THREE.Vector3(0, Math.sin(tilt), -Math.cos(tilt));
-  const S = new THREE.Vector3(1, 0, 0);
-  const pole = new THREE.Vector3(0, 1, 0).addScaledVector(D, -D.y).normalize();
-  const roll = (f.tall * Math.PI) / 2;
-  const up = pole.clone().multiplyScalar(Math.cos(roll)).addScaledVector(S, Math.sin(roll));
-  const right = new THREE.Vector3().crossVectors(D, up).negate();
-  const far = f.halfH / Math.tan((f.spaceFov / 2) * DEG2RAD);
-  const shift = lerp(Math.min(0.75, (f.halfW / R - 1.75) * 0.6 + 0.12), 0.5, f.tall) * R;
-  const spaceEye = D.clone().multiplyScalar(far).addScaledVector(S, shift);
-  const spaceQ = looking(spaceEye, spaceEye.clone().sub(D), up);
-
-  // The same, in the garden's frame.
-  const frameQ = new THREE.Quaternion().setFromRotationMatrix(toGarden);
-  const place = (v: THREE.Vector3) => v.applyMatrix4(toGarden).add(EARTH_CENTRE);
-  const spacePosition = place(spaceEye.clone());
-  spaceQ.premultiply(frameQ);
-
+export function pose(lift: number, f: Framing, sunDir: THREE.Vector3, end: Arrival): Pose {
   /* Leaving: straight up and back, always looking down at the house. */
   const k = smoothstep(lift, 0, 1);
   const distance = 17 * Math.pow((3.1 * R) / 17, k);
@@ -84,16 +65,19 @@ export function pose(lift: number, turn: number, lat: number, f: Framing, sunDir
   const quaternion = groundQ.slerp(climbQ, leave);
   if (arrive > 0) {
     // Swing round Earth rather than through it.
-    const a = position.clone().sub(EARTH_CENTRE), b = spacePosition.clone().sub(EARTH_CENTRE);
+    const a = position.clone().sub(EARTH_CENTRE), b = end.position.clone().sub(EARTH_CENTRE);
     const la = a.length(), lb = b.length();
     const q = new THREE.Quaternion().setFromUnitVectors(a.divideScalar(la), b.divideScalar(lb));
-    position.copy(a.applyQuaternion(new THREE.Quaternion().slerp(q, arrive))).multiplyScalar(la * Math.pow(lb / la, arrive)).add(EARTH_CENTRE);
-    quaternion.slerp(spaceQ, arrive);
+    // The camera turns with the swing, so Earth stays in the picture.
+    const swing = new THREE.Quaternion().slerp(q, arrive);
+    quaternion.premultiply(swing);
+    position.copy(a.applyQuaternion(swing)).multiplyScalar(la * Math.pow(lb / la, arrive)).add(EARTH_CENTRE);
+    quaternion.slerp(end.quaternion, arrive);
   }
-  if (lift >= 1) { position.copy(spacePosition); quaternion.copy(spaceQ); }
+  if (lift >= 1) { position.copy(end.position); quaternion.copy(end.quaternion); }
 
   const altitude = position.distanceTo(EARTH_CENTRE) - R;
-  const grow = lift <= 0 ? 1 : Math.max(1, Math.pow(distance / 24, 0.68));
+  const grow = lift <= 0 ? 1 : Math.max(1, Math.pow(distance / 24, 0.5));
 
   /* The rocket: up off its pad beside the camera's path, then parked in the corner of the picture. */
   const rocketScaleUp = grow * lerp(1, 1.5, smoothstep(lift, 0.1, 0.6));
@@ -102,31 +86,21 @@ export function pose(lift: number, turn: number, lat: number, f: Framing, sunDir
   const rocketQuaternion = new THREE.Quaternion();
   let rocketScale = rocketScaleUp;
   if (arrive > 0) {
-    const depth = far * 0.8;
-    const x = lerp(0.84, 0.66, f.tall) * f.halfW * 0.8, y = lerp(0.44, 0.27, f.tall) * f.halfH * 0.8;
-    const parked = spaceEye.clone().addScaledVector(D, -depth).addScaledVector(right, x).addScaledVector(up, y);
-    const nose = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.42);
-    const parkedQ = spaceQ.clone().multiply(nose);
     // Slide across the picture, not through the world, so it is never lost on the way.
     const aside = rocketPosition.clone().sub(climb).applyQuaternion(climbQ.clone().invert());
-    const there = parked.sub(spaceEye).applyMatrix4(toGarden).applyQuaternion(spaceQ.clone().invert());
+    const there = end.rocket.position;
     const z = -Math.pow(-aside.z, 1 - arrive) * Math.pow(-there.z, arrive);
     rocketPosition.set(lerp(aside.x / -aside.z, there.x / -there.z, arrive) * -z, lerp(aside.y / -aside.z, there.y / -there.z, arrive) * -z, z)
       .applyQuaternion(quaternion).add(position);
-    rocketQuaternion.slerp(parkedQ, arrive);
-    const size = (Math.min(f.halfH, f.halfW * 1.25) * 0.3) / 4.8;
-    rocketScale = rocketScaleUp * Math.pow(size / rocketScaleUp, arrive);
+const tilted = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), end.rocket.tilt);
+    rocketQuaternion.copy(quaternion).multiply(climbQ.clone().invert().slerp(tilted, arrive));
+    rocketScale = rocketScaleUp * Math.pow(end.rocket.scale / rocketScaleUp, arrive);
   }
 
-  /* The Sun: endlessly far from the garden, a pretend size and distance in the space picture. */
-  const inSpace = smoothstep(lift, 0.5, 0.95);
-  const edge = lerp(f.halfW, f.halfH, f.tall);
+  /* The Sun: endlessly far from the garden, then where it is in the solar system. */
   const sunPosition = position.clone().addScaledVector(sunDir, 20000);
-  let sunRadius = 20000 * Math.tan(lerp(3.1, 3.6, f.tall) * DEG2RAD);
-  if (inSpace > 0) {
-    sunPosition.lerp(place(S.clone().multiplyScalar(shift + edge * lerp(0.98, 0.94, f.tall))), Math.pow(inSpace, 0.3));
-    sunRadius = lerp(sunRadius, 0.95 * R, Math.pow(inSpace, 0.3));
-  }
+  const sunRadius = lerp(20000 * Math.tan(3.3 * DEG2RAD), end.sunRadius, arrive);
+  if (arrive > 0) sunPosition.lerp(end.sunPosition, arrive);
 
   return {
     position, quaternion, altitude, grow, rocketPosition, rocketQuaternion, rocketScale, sunPosition, sunRadius,

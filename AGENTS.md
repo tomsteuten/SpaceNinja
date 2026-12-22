@@ -12,22 +12,28 @@ first before spending money or creating accounts. Owner's machine: Windows, Powe
 `&&`; Git Bash is also available), `gh` CLI installed. Playwright uses software WebGL, so
 flights there take 1-2 minutes.
 
-## The restart: the garden (`garden.html`, `src/garden/`)
+## The restart: garden and solar system (`garden.html`, `src/garden/`, `src/space/`)
 
-The game is being rebuilt around its first goal, why the Sun rises and sets. The garden is that
-rebuild and shares no code with the older game at `index.html`, whose rules fill the rest of this file.
-Order: the sunrise alone until the owner's child has played it, then the other worlds with the same
-turn-it-yourself idea, then voice and polish. No toys.
+The game is being rebuilt around its first goal, why the Sun rises and sets. A garden, a blast-off, then
+the whole solar system to fly round, on real NASA and USGS maps. It shares no code with the older game at
+`index.html`, whose rules fill the rest of this file. No toys.
 
-- `turning.ts` holds the one number everything follows (`turn`); the garden and space views are the same
-  moment seen from two places and must never disagree (`garden.test.ts` checks this).
-- `journey.ts` poses the camera, rocket and Sun as pure functions of `lift` (0 garden, 1 space).
-- `sky.ts` is Earth, air, stars and Sun; `garden.ts` and `models.ts` the garden, modelled in code.
+- **Time only goes forward** (owner, after playing it): the Sun crosses the garden by itself, a drag
+  only hurries it, and nothing may ever run it backwards. In space a drag moves the camera, never time.
+- `turning.ts` holds the one number everything follows (`turn`); the garden and Earth in space are the
+  same moment seen from two places and must never disagree (`garden.test.ts` checks this).
+- `journey.ts` poses the climb as pure functions of `lift` (0 garden, 1 space). It ends exactly at the
+  solar system's own view of Earth; `main.ts` then swaps scenes with nothing moving.
+- `src/space/worlds.ts` is the data (sizes, orbits, tilts, facts), `system.ts` the scene, `view.ts` the
+  camera and flights, `ribbon.ts` the row of worlds, `maps/README.md` the map credits.
+- True: order, relative size, tilt, spin direction, which spins and orbits are faster. Squeezed:
+  distances, the giants' sizes, day and year lengths. On the map only Mercury to Mars go round.
+- Haumea, Makemake and Eris have never been photographed close up; the game says their picture is a guess.
+- Voice: recordings play by themselves; tapping the words reads the rest with the device's voice.
 - Keep both horizons clear: the Sun rises at one edge of the picture and sets at the other.
-- Honest shortcuts: from the garden the Sun's path is squeezed to fit the screen (sunrise and sunset
-  times stay right); from space the house is giant and the Sun a pretend size and distance.
 - `npm run build:garden` makes one self-contained file, `dist-garden/index.html`.
-- In dev and playtest builds, `garden.hold(hour, lift)` in the console freezes any moment for a picture.
+- In dev and playtest builds the console has `garden.hold(hour, lift, world)` to freeze a moment (`null`
+  for the map) and `garden.run(seconds)` to skip ahead.
 
 ## Commands
 

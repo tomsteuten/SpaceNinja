@@ -28,49 +28,56 @@ function texture(url: string, onLoad: () => void, colour = true): THREE.Texture 
   return t;
 }
 
-export interface SkyTextures { day: string; night: string; clouds: string; stars: string }
+export interface SkyTextures { day: string; night: string; clouds: string; stars: string; sun: string }
+export type SkyMaps = Record<keyof SkyTextures, THREE.Texture>;
 
-export interface Sky {
-  scene: THREE.Scene;
-  sun: THREE.Group;
-  /** Resolves when every map has loaded (or failed, which leaves plain colours). */
-  ready: Promise<void>;
-  update(o: {
-    camera: THREE.PerspectiveCamera;
-    sunDir: THREE.Vector3;
-    stars: THREE.Matrix4;
-    /** 0 in the garden, 1 in space. */
-    lift: number;
-    altitude: number;
-    sunPosition: THREE.Vector3;
-    sunRadius: number;
-    time: number;
-    pixelRatio: number;
-  }): void;
-}
-
-export function createSky(home: Home, urls: SkyTextures): Sky {
-  const scene = new THREE.Scene();
-  let waiting = 4;
+/** Loads the shared maps. `ready` resolves when all have loaded (or failed, which leaves plain colours). */
+export function loadMaps(urls: SkyTextures): { maps: SkyMaps; ready: Promise<void> } {
+  let waiting = Object.keys(urls).length;
   let done!: () => void;
   const ready = new Promise<void>((resolve) => { done = resolve; });
   const loaded = () => { if (--waiting === 0) done(); };
+  const maps = Object.fromEntries(Object.entries(urls).map(([k, url]) => [k, texture(url, loaded, k !== 'clouds')])) as SkyMaps;
+  return { maps, ready };
+}
 
-  /* --- Earth ------------------------------------------------------------------------------- */
+export interface EarthModel {
+  /** The turning globe, radius 1 at scale 1. */
+  globe: THREE.Mesh;
+  air: THREE.Mesh;
+  uniforms: { sunDir: THREE.IUniform<THREE.Vector3>; cloudAmount: THREE.IUniform<number>; fill: THREE.IUniform<number> };
+  airUniforms: Record<'sunDir' | 'centre', THREE.IUniform<THREE.Vector3>> & Record<'radius' | 'deep' | 'power' | 'thick' | 'nightBlue' | 'ember', THREE.IUniform<number>>;
+}
+
+/** Rotation that puts a place on the map straight up, with the camera's side towards its own pole. */
+export function homeUp(home: Home): THREE.Quaternion {
+  const lat = home.lat * THREE.MathUtils.DEG2RAD, lon = home.lon * THREE.MathUtils.DEG2RAD;
+  const side = home.lat >= 0 ? 1 : -1;
+  const up = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
+  const east = new THREE.Vector3(-Math.sin(lon), 0, -Math.cos(lon));
+  const north = new THREE.Vector3().crossVectors(up, east);
+  return new THREE.Quaternion().setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(east.multiplyScalar(-side), up, north.multiplyScalar(side)).transpose(),
+  );
+}
+
+export function createEarth(maps: SkyMaps): EarthModel {
   const earthUniforms = {
-    day: { value: texture(urls.day, loaded) },
-    night: { value: texture(urls.night, loaded) },
-    clouds: { value: texture(urls.clouds, loaded, false) },
+    day: { value: maps.day },
+    night: { value: maps.night },
+    clouds: { value: maps.clouds },
     sunDir: { value: new THREE.Vector3() },
-    cloudAmount: { value: 0 },
+    cloudAmount: { value: 1 },
+    /** Lights the night side a little, for a map where every world should be seen. */
+    fill: { value: 0 },
   };
-  const earth = new THREE.Mesh(
-    new THREE.SphereGeometry(EARTH_R - 1.2, 192, 128),
+  const globe = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 192, 128),
     new THREE.ShaderMaterial({
       uniforms: earthUniforms,
       vertexShader: VERTEX_WORLD,
       fragmentShader: /* glsl */ `
-        uniform sampler2D day, night, clouds; uniform vec3 sunDir; uniform float cloudAmount;
+        uniform sampler2D day, night, clouds; uniform vec3 sunDir; uniform float cloudAmount, fill;
         varying vec3 vWorld; varying vec3 vNormalW; varying vec2 vUv;
         void main() {
           vec3 n = normalize(vNormalW);
@@ -85,11 +92,11 @@ export function createSky(home: Home, urls: SkyTextures): Sky {
           vec3 warm = mix(vec3(1.0, 0.56, 0.32), vec3(1.0, 0.97, 0.92), smoothstep(0.0, 0.28, mu));
           vec3 lit = ground * (1.0 - 0.45 * shade);
           vec3 h = normalize(v + sunDir);
-          lit += sea * (1.0 - cloud) * vec3(1.0, 0.9, 0.7) * pow(max(dot(n, h), 0.0), 60.0) * 0.55;
+          lit += sea * (1.0 - cloud) * vec3(1.0, 0.9, 0.7) * pow(max(dot(n, h), 0.0), 90.0) * 0.3;
           lit = mix(lit, vec3(0.92, 0.95, 1.0), cloud * 0.92);
           vec3 lamps = pow(texture2D(night, vUv).rgb, vec3(1.25)) * vec3(1.0, 0.76, 0.42) * 7.0;
           float dark = 1.0 - smoothstep(-0.16, 0.02, mu);
-          vec3 colour = lit * warm * light * 2.3;
+          vec3 colour = lit * (warm * light * 2.3 + fill);
           colour += dark * (lamps * (1.0 - 0.7 * cloud) + ground * vec3(0.05, 0.08, 0.17) + cloud * vec3(0.008, 0.012, 0.024));
           gl_FragColor = vec4(colour, 1.0);
           #include <tonemapping_fragment>
@@ -97,68 +104,6 @@ export function createSky(home: Home, urls: SkyTextures): Sky {
         }`,
     }),
   );
-  // Turn the map so the garden's own latitude and longitude is the point straight up.
-  const lat = home.lat * THREE.MathUtils.DEG2RAD, lon = home.lon * THREE.MathUtils.DEG2RAD;
-  const side = home.lat >= 0 ? 1 : -1;
-  const up = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
-  const east = new THREE.Vector3(-Math.sin(lon), 0, -Math.cos(lon));
-  const north = new THREE.Vector3().crossVectors(up, east);
-  earth.quaternion.setFromRotationMatrix(
-    new THREE.Matrix4().makeBasis(east.multiplyScalar(-side), up, north.multiplyScalar(side)).transpose(),
-  );
-  earth.position.copy(EARTH_CENTRE);
-  scene.add(earth);
-
-  /* --- Stars ------------------------------------------------------------------------------- */
-  const stars = new THREE.Group();
-  stars.matrixAutoUpdate = false;
-  const milky = new THREE.Mesh(
-    new THREE.SphereGeometry(30000, 48, 24),
-    new THREE.MeshBasicMaterial({
-      map: texture(urls.stars, loaded), side: THREE.BackSide, transparent: true, depthWrite: false,
-      color: 0x8fa2d8, blending: THREE.AdditiveBlending, fog: false,
-    }),
-  );
-  milky.rotation.set(1.05, 0.4, 0.3);
-  stars.add(milky);
-
-  let seed = 7;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const COUNT = 2600;
-  const pos = new Float32Array(COUNT * 3), size = new Float32Array(COUNT), tint = new Float32Array(COUNT * 3);
-  const tints = [[1, 0.86, 0.7], [1, 1, 1], [0.75, 0.85, 1], [1, 0.95, 0.85]];
-  for (let i = 0; i < COUNT; i++) {
-    const z = rand() * 2 - 1, a = rand() * Math.PI * 2, r = Math.sqrt(1 - z * z);
-    pos.set([r * Math.cos(a) * 28000, z * 28000, r * Math.sin(a) * 28000], i * 3);
-    size[i] = 1.5 + Math.pow(rand(), 8) * 6 + rand() * 1.1;
-    tint.set(tints[Math.floor(rand() * 4)]!, i * 3);
-  }
-  const points = new THREE.BufferGeometry();
-  points.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  points.setAttribute('size', new THREE.BufferAttribute(size, 1));
-  points.setAttribute('tint', new THREE.BufferAttribute(tint, 3));
-  const starUniforms = { bright: { value: 0 }, time: { value: 0 }, ratio: { value: 1 } };
-  const starPoints = new THREE.Points(points, new THREE.ShaderMaterial({
-    uniforms: starUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: /* glsl */ `
-      attribute float size; attribute vec3 tint; uniform float ratio, time; varying vec3 vTint;
-      void main() {
-        vTint = tint * (0.82 + 0.18 * sin(time * (1.0 + fract(size * 7.3) * 2.0) + position.x));
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = size * ratio * 1.6;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float bright; varying vec3 vTint;
-      void main() {
-        float d = length(gl_PointCoord - 0.5) * 2.0;
-        gl_FragColor = vec4(vTint * bright * (exp(-d * d * 5.0)) * step(d, 1.0), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  }));
-  starPoints.frustumCulled = false;
-  stars.add(starPoints);
-  scene.add(stars);
-
   /* --- Air ---------------------------------------------------------------------------------
    * One scattering model from the lawn to space: the blue of noon, the orange of sunset and the thin
    * blue rim round Earth are the same sunlight in the same air. The air is much deeper than life
@@ -166,7 +111,8 @@ export function createSky(home: Home, urls: SkyTextures): Sky {
    */
   const airUniforms = {
     sunDir: { value: new THREE.Vector3() },
-    centre: { value: EARTH_CENTRE },
+    centre: { value: new THREE.Vector3() },
+    radius: { value: EARTH_R },
     deep: { value: 25 },
     power: { value: 11 },
     thick: { value: 1 },
@@ -175,15 +121,14 @@ export function createSky(home: Home, urls: SkyTextures): Sky {
     time: { value: 0 },
   };
   const air = new THREE.Mesh(
-    new THREE.SphereGeometry(EARTH_R * 1.17, 64, 48),
+    new THREE.SphereGeometry(1.17, 64, 48),
     new THREE.ShaderMaterial({
       uniforms: airUniforms, side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: VERTEX_WORLD,
       fragmentShader: /* glsl */ `
-        uniform vec3 sunDir, centre; uniform float deep, power, thick, nightBlue, ember;
+        uniform vec3 sunDir, centre; uniform float radius, deep, power, thick, nightBlue, ember;
         varying vec3 vWorld;
-        const float R = ${EARTH_R.toFixed(1)};
         const vec3 RAY = vec3(0.058, 0.135, 0.331);
         const vec3 OZONE = vec3(0.020, 0.056, 0.003);
         const float MIE = 0.016;
@@ -194,6 +139,7 @@ export function createSky(home: Home, urls: SkyTextures): Sky {
         }
         // Air between p and the Sun, in vertical thicknesses.
         float toSun(vec3 p, float top) {
+          float R = radius;
           float len = hit(p, sunDir, top).y; float sum = 0.0;
           for (int i = 0; i < 5; i++) {
             float x = (float(i) + 0.5) / 5.0;
@@ -203,13 +149,14 @@ export function createSky(home: Home, urls: SkyTextures): Sky {
           return sum * len / 5.0 / deep;
         }
         void main() {
+          float R = radius;
           vec3 o = cameraPosition - centre;
           vec3 d = normalize(vWorld - cameraPosition);
           float top = R + deep * 6.0;
           vec2 shell = hit(o, d, top);
           if (shell.y < 0.0 || shell.x > shell.y) discard;
           float t0 = max(shell.x, 0.0), t1 = shell.y;
-          vec2 rock = hit(o, d, R - 1.2);
+          vec2 rock = hit(o, d, R * 0.9988);
           bool ground = rock.x > 0.0 && rock.x < 1e8;
           if (ground) t1 = min(t1, rock.x);
           float inside = shell.x < 0.0 ? 2.0 : 1.0;
@@ -253,27 +200,94 @@ export function createSky(home: Home, urls: SkyTextures): Sky {
         }`,
     }),
   );
-  air.position.copy(EARTH_CENTRE);
   air.renderOrder = 2;
   air.frustumCulled = false;
-  scene.add(air);
 
-  /* --- The Sun -----------------------------------------------------------------------------
-   * A round, friendly, burning ball. It is added to the garden's scene, not this one, so hills, trees and
-   * Earth's edge hide it properly.
-   */
+  return { globe, air, uniforms: earthUniforms, airUniforms };
+}
+
+/** Stars and the Milky Way, fixed in space. `reach` must sit inside the camera's far plane. */
+export interface Stars { group: THREE.Group; set(bright: number, time: number, ratio: number): void }
+
+export function createStars(maps: SkyMaps, reach = 28000, glow = 1): Stars {
+  const stars = new THREE.Group();
+  const milky = new THREE.Mesh(
+    new THREE.SphereGeometry(reach * 1.05, 48, 24),
+    new THREE.MeshBasicMaterial({
+      map: maps.stars, side: THREE.BackSide, transparent: true, depthWrite: false,
+      color: new THREE.Color(0x8fa2d8).multiplyScalar(glow), blending: THREE.AdditiveBlending, fog: false,
+    }),
+  );
+  milky.rotation.set(1.05, 0.4, 0.3);
+  stars.add(milky);
+
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const COUNT = 2600;
+  const pos = new Float32Array(COUNT * 3), size = new Float32Array(COUNT), tint = new Float32Array(COUNT * 3);
+  const tints = [[1, 0.86, 0.7], [1, 1, 1], [0.75, 0.85, 1], [1, 0.95, 0.85]];
+  for (let i = 0; i < COUNT; i++) {
+    const z = rand() * 2 - 1, a = rand() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+    pos.set([r * Math.cos(a) * reach, z * reach, r * Math.sin(a) * reach], i * 3);
+    size[i] = 1.5 + Math.pow(rand(), 8) * 6 + rand() * 1.1;
+    tint.set(tints[Math.floor(rand() * 4)]!, i * 3);
+  }
+  const points = new THREE.BufferGeometry();
+  points.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  points.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  points.setAttribute('tint', new THREE.BufferAttribute(tint, 3));
+  const starUniforms = { bright: { value: 0 }, time: { value: 0 }, ratio: { value: 1 } };
+  const starPoints = new THREE.Points(points, new THREE.ShaderMaterial({
+    uniforms: starUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      attribute float size; attribute vec3 tint; uniform float ratio, time; varying vec3 vTint;
+      void main() {
+        vTint = tint * (0.82 + 0.18 * sin(time * (1.0 + fract(size * 7.3) * 2.0) + position.x));
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = size * ratio * 1.6;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float bright; varying vec3 vTint;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        gl_FragColor = vec4(vTint * bright * (exp(-d * d * 5.0)) * step(d, 1.0), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  starPoints.frustumCulled = false;
+  stars.add(starPoints);
+  return {
+    group: stars,
+    set(bright, time, ratio) {
+      starUniforms.bright.value = bright;
+      starUniforms.time.value = time;
+      starUniforms.ratio.value = ratio;
+      milky.material.opacity = bright * 0.75;
+      stars.visible = bright > 0.01;
+    },
+  };
+}
+
+/** A round, friendly, burning ball, radius 1 at scale 1, with a glow behind it. */
+export interface SunModel {
+  group: THREE.Group;
+  /** `low` 0 to 1 reddens it at the horizon; `space` 0 is the plain disc seen from a garden, 1 the burning star. */
+  set(o: { camera: THREE.Camera; time: number; low: number; space: number; glow: number }): void;
+}
+
+export function createSun(maps: SkyMaps): SunModel {
   const sun = new THREE.Group();
-  const sunUniforms = { time: { value: 0 }, low: { value: 0 }, space: { value: 0 } };
+  const sunUniforms = { time: { value: 0 }, low: { value: 0 }, space: { value: 0 }, map: { value: maps.sun } };
   const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({
     uniforms: sunUniforms, vertexShader: /* glsl */ `
-      varying vec3 vObj; varying vec3 vN; varying vec3 vV;
+      varying vec3 vObj; varying vec3 vN; varying vec3 vV; varying vec2 vUv;
       void main() {
-        vObj = position; vN = normalize(normalMatrix * normal);
+        vUv = uv; vObj = position; vN = normalize(normalMatrix * normal);
         vec4 m = modelViewMatrix * vec4(position, 1.0); vV = normalize(-m.xyz);
         gl_Position = projectionMatrix * m;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float time, low, space; varying vec3 vObj; varying vec3 vN; varying vec3 vV;
+      uniform float time, low, space; uniform sampler2D map; varying vec2 vUv; varying vec3 vObj; varying vec3 vN; varying vec3 vV;
       float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float noise(vec3 x) {
         vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -283,9 +297,11 @@ export function createSky(home: Home, urls: SkyTextures): Sky {
       void main() {
         float rim = max(dot(vN, vV), 0.0);
         vec3 q = vObj * 5.0 + 9.0;
-        float n = noise(q + time * 0.12) * 0.55 + noise(q * 2.7 - time * 0.2) * 0.3 + noise(q * 7.0) * 0.15;
-        vec3 fire = mix(vec3(1.0, 0.42, 0.05), vec3(1.0, 0.86, 0.36), smoothstep(0.25, 0.75, n));
-        fire = mix(vec3(1.0, 0.45, 0.06), fire, smoothstep(0.0, 0.55, rim));
+        // The real map, stirred gently so it burns.
+        vec2 stir = vec2(noise(q * 1.6 + time * 0.10), noise(q * 1.6 + 40.0 - time * 0.10)) - 0.5;
+        vec3 fire = texture2D(map, vUv + stir * 0.012).rgb;
+        fire = fire * 1.25 + vec3(0.30, 0.10, 0.0) * noise(q * 3.0 - time * 0.15);
+        fire = mix(vec3(1.0, 0.42, 0.05), fire, smoothstep(0.0, 0.6, rim));
         vec3 sky = mix(vec3(1.0, 0.97, 0.74), vec3(1.0, 0.47, 0.13), low);
         gl_FragColor = vec4(mix(sky, fire * 1.05, space), 1.0);
         #include <colorspace_fragment>
@@ -311,8 +327,64 @@ export function createSky(home: Home, urls: SkyTextures): Sky {
   halo.scale.setScalar(5);
   sun.add(halo);
 
+  const at = new THREE.Vector3(), away = new THREE.Vector3();
   return {
-    scene, sun, ready,
+    group: sun,
+    set({ camera, time, low, space, glow }) {
+      sunUniforms.time.value = time;
+      sunUniforms.low.value = low;
+      sunUniforms.space.value = space;
+      // Just behind the ball as seen from here, so the glow only ever shows round the edge.
+      sun.getWorldPosition(at);
+      away.copy(at).sub(camera.position);
+      const range = away.length() / sun.scale.x;
+      halo.position.copy(away.normalize());
+      halo.scale.setScalar((5 * (range + 1)) / range);
+      halo.lookAt(camera.position);
+      const red = Math.max(low, space * 0.75);
+      glowUniforms.tint.value.setRGB(1, THREE.MathUtils.lerp(0.62, 0.32, red), THREE.MathUtils.lerp(0.26, 0.07, Math.max(low, space)));
+      glowUniforms.wide.value = THREE.MathUtils.lerp(0.16, 0.04, space);
+      glowUniforms.strength.value = glow;
+    },
+  };
+}
+
+/** What is seen beyond the garden, in the garden's own frame. */
+export interface Sky {
+  scene: THREE.Scene;
+  sun: THREE.Group;
+  update(o: {
+    camera: THREE.PerspectiveCamera;
+    sunDir: THREE.Vector3;
+    stars: THREE.Matrix4;
+    /** 0 in the garden, 1 in space. */
+    lift: number;
+    altitude: number;
+    sunPosition: THREE.Vector3;
+    sunRadius: number;
+    time: number;
+    pixelRatio: number;
+  }): void;
+}
+
+export function createSky(home: Home, maps: SkyMaps): Sky {
+  const scene = new THREE.Scene();
+  const earth = createEarth(maps);
+  const { uniforms: earthUniforms, airUniforms } = earth;
+  earth.globe.scale.setScalar(EARTH_R - 1.2);
+  earth.globe.quaternion.copy(homeUp(home));
+  earth.globe.position.copy(EARTH_CENTRE);
+  earth.air.scale.setScalar(EARTH_R);
+  earth.air.position.copy(EARTH_CENTRE);
+  airUniforms.centre.value.copy(EARTH_CENTRE);
+  const stars = createStars(maps);
+  stars.group.matrixAutoUpdate = false;
+  scene.add(earth.globe, earth.air, stars.group);
+  // Added to the garden's scene, not this one, so hills, trees and Earth's edge hide it properly.
+  const sun = createSun(maps);
+
+  return {
+    scene, sun: sun.group,
     update({ camera, sunDir, stars: turn, lift, altitude, sunPosition, sunRadius, time, pixelRatio }) {
       earthUniforms.sunDir.value.copy(sunDir);
       earthUniforms.cloudAmount.value = THREE.MathUtils.smoothstep(altitude, 60, 500);
@@ -329,29 +401,17 @@ export function createSky(home: Home, urls: SkyTextures): Sky {
       const dark = 1 - THREE.MathUtils.smoothstep(sunDir.y, -0.22, 0.02);
       const high = THREE.MathUtils.smoothstep(altitude, 90, 500);
       const seen = Math.max(dark, high);
-      starUniforms.bright.value = seen;
-      starUniforms.time.value = time;
-      starUniforms.ratio.value = pixelRatio;
-      (milky.material as THREE.MeshBasicMaterial).opacity = seen * 0.75;
-      stars.matrix.copy(turn);
-      stars.matrix.setPosition(camera.position);
-      stars.visible = seen > 0.01;
+      stars.set(seen, time, pixelRatio);
+      stars.group.matrix.copy(turn).setPosition(camera.position);
 
-      sun.position.copy(sunPosition);
-      sun.scale.setScalar(sunRadius);
-      const low = (1 - THREE.MathUtils.smoothstep(sunDir.y, 0.02, 0.32)) * (1 - high);
-      sunUniforms.time.value = time;
-      sunUniforms.low.value = low;
-      sunUniforms.space.value = THREE.MathUtils.smoothstep(lift, 0.3, 0.8);
-      // Just behind the ball as seen from here, so it only ever shows round the edge.
-      const away = sunPosition.clone().sub(camera.position);
-      const range = away.length() / sunRadius;
-      halo.position.copy(away.normalize());
-      halo.scale.setScalar((5 * (range + 1)) / range);
-      halo.lookAt(camera.position);
-      glowUniforms.tint.value.setRGB(1, THREE.MathUtils.lerp(0.62, 0.32, Math.max(low, high * 0.75)), THREE.MathUtils.lerp(0.26, 0.07, Math.max(low, high)));
-      glowUniforms.wide.value = THREE.MathUtils.lerp(0.16, 0.04, high);
-      glowUniforms.strength.value = Math.max(high, THREE.MathUtils.smoothstep(sunDir.y, -0.12, 0.05)) * THREE.MathUtils.lerp(0.75, 0.9, Math.max(low, high));
+      sun.group.position.copy(sunPosition);
+      sun.group.scale.setScalar(sunRadius);
+      sun.set({
+        camera, time,
+        low: (1 - THREE.MathUtils.smoothstep(sunDir.y, 0.02, 0.32)) * (1 - high),
+        space: THREE.MathUtils.smoothstep(lift, 0.3, 0.8),
+        glow: Math.max(high, THREE.MathUtils.smoothstep(sunDir.y, -0.12, 0.05)) * THREE.MathUtils.lerp(0.75, 0.9, high),
+      });
     },
   };
 }

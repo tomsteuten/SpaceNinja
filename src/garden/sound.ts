@@ -2,11 +2,15 @@
  * Sound, all optional: the recorded voice, birds by day, crickets by night and a rocket rumble.
  * Nothing plays until the first touch, because browsers do not allow it.
  */
-import night from '../audio/recordings/day-night-night.mp3';
-import morning from '../audio/recordings/day-night-done.mp3';
-import turn from '../audio/recordings/day-night-start.mp3';
+import earth from '../audio/recordings/arrival-earth.mp3';
+import turning from '../audio/recordings/spin-intro-earth.mp3';
+import sun from '../audio/recordings/arrival-sun.mp3';
+import moon from '../audio/recordings/spin-moon.mp3';
+import mars from '../audio/recordings/spin-mars.mp3';
+import saturn from '../audio/recordings/spin-saturn.mp3';
+import any from '../audio/recordings/home-any.mp3';
 
-const LINES = { night, morning, turn };
+const LINES = { earth, turning, sun, moon, mars, saturn, any };
 export type Line = keyof typeof LINES;
 
 export interface Sound {
@@ -15,6 +19,8 @@ export interface Sound {
   readonly on: boolean;
   toggle(): boolean;
   say(line: Line): void;
+  /** The device's own voice, for words nobody has recorded. Only ever when asked for by a tap. */
+  read(text: string): void;
   hush(): void;
   chime(up: boolean): void;
   /** `dayness` 0 to 1, `near` 1 in the garden and 0 in space, `thrust` 0 to 1. */
@@ -74,6 +80,7 @@ export function createSound(): Sound {
   };
 
   const speak = (line: Line) => {
+    window.speechSynthesis?.cancel();
     voice.src = LINES[line];
     voice.play().catch(() => { waiting = line; });
   };
@@ -86,12 +93,20 @@ export function createSound(): Sound {
     },
     toggle() {
       on = !on;
-      if (!on) { voice.pause(); waiting = null; }
+      if (!on) { voice.pause(); waiting = null; window.speechSynthesis?.cancel(); }
       if (ctx) master.gain.setTargetAtTime(on ? 0.8 : 0, ctx.currentTime, 0.05);
       return on;
     },
     say(line) { if (on) speak(line); },
-    hush() { voice.pause(); waiting = null; },
+    read(text) {
+      if (!on || typeof SpeechSynthesisUtterance !== 'function') return;
+      voice.pause();
+      speechSynthesis.cancel();
+      const words = new SpeechSynthesisUtterance(text);
+      words.lang = 'en-GB'; words.rate = 0.9;
+      speechSynthesis.speak(words);
+    },
+    hush() { voice.pause(); waiting = null; window.speechSynthesis?.cancel(); },
     chime(up) {
       if (!ctx || !on) return;
       const notes = up ? [523, 659, 784, 1047] : [784, 659, 523];
@@ -112,7 +127,7 @@ export function createSound(): Sound {
       if (on && dayness * near > 0.5 && t > nextBird) { chirp(ctx); nextBird = t + 1.5 + Math.random() * 4; }
     },
     pause(hidden) {
-      if (hidden) { voice.pause(); void ctx?.suspend(); } else void ctx?.resume();
+      if (hidden) { voice.pause(); window.speechSynthesis?.cancel(); void ctx?.suspend(); } else void ctx?.resume();
     },
   };
 }

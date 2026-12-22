@@ -34,6 +34,8 @@ export interface GardenLight {
   /** Rocket engine, 0 to 1. */
   thrust: number;
   still: boolean;
+  /** Away from Earth only the rocket is drawn, always in sunshine. */
+  rocketOnly?: boolean;
 }
 
 export interface Garden {
@@ -288,8 +290,9 @@ export function createGarden(): Garden {
 
   return {
     scene, plot, rocket,
-    update({ sunDir, lift, altitude, time: now, grow, thrust, still }) {
-      const e = sunDir.y;
+    update({ sunDir, lift, altitude, time: now, grow, thrust, still, rocketOnly = false }) {
+      const e = rocketOnly ? 0.5 : sunDir.y;
+      plot.visible = !rocketOnly;
       const smooth = THREE.MathUtils.smoothstep;
       const lightness = smooth(e, -0.2, 0.02), dayness = smooth(e, 0.02, 0.3), direct = smooth(e, -0.02, 0.09);
       sunlight.color.copy(low).lerp(high, smooth(e, 0.02, 0.32));

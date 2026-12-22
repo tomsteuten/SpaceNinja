@@ -1,7 +1,7 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { homeFor } from './homes';
-import { frameFor, pose } from './journey';
+import { frameFor, pose, type Arrival } from './journey';
 import { EARTH_CENTRE } from './sky';
 import { EARTH_R, gardenSun, hourOf, isDay, spaceToGarden, sunDirection, sunHeight, turnAt } from './turning';
 
@@ -9,10 +9,24 @@ const LATITUDES = [60, 52, 23, 3, -12, -34, -42];
 const SHAPES = { phone: 390 / 844, tablet: 1024 / 768, wide: 844 / 390 };
 const hours = Array.from({ length: 48 }, (_, i) => i / 2 + 0.25);
 
+/** A half-lit Earth from the evening or morning side, as the game ends the climb, in the garden's frame. */
+function arrivalAt(turn: number, lat: number): Arrival {
+  const toGarden = spaceToGarden(turn, lat);
+  const lon = Math.sin(turn) >= 0 ? 1.25 : -1.25, up = lat >= 0 ? 0.35 : -0.35;
+  const out = new Vector3(Math.cos(lon) * Math.cos(up), Math.sin(up), -Math.sin(lon) * Math.cos(up));
+  const place = (v: Vector3) => v.applyMatrix4(toGarden).add(EARTH_CENTRE);
+  const q = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(out, new Vector3(), new Vector3(0, 1, 0)));
+  return {
+    position: place(out.multiplyScalar(5.5 * EARTH_R)), quaternion: q.premultiply(new Quaternion().setFromRotationMatrix(toGarden)),
+    sunPosition: place(new Vector3(25 * EARTH_R, 0, 0)), sunRadius: 8 * EARTH_R,
+    rocket: { position: new Vector3(300, 160, -1600), tilt: 0.42, scale: 25 },
+  };
+}
+
 function cameraAt(lift: number, hour: number, lat: number, aspect: number) {
   const framing = frameFor(aspect), turn = turnAt(hour);
-  const p = pose(lift, turn, lat, framing, sunDirection(turn, lat, framing.sky, lift));
-  const camera = new PerspectiveCamera(p.fov, aspect, p.near, 40000);
+  const p = pose(lift, framing, sunDirection(turn, lat, framing.sky, lift), arrivalAt(turn, lat));
+  const camera = new PerspectiveCamera(p.fov, aspect, p.near, 45000);
   camera.position.copy(p.position);
   camera.quaternion.copy(p.quaternion);
   camera.updateMatrixWorld();
@@ -72,23 +86,19 @@ describe('the trip', () => {
     }
   });
 
-  it('shows the house from space at every hour, and holds the Sun and Earth still', () => {
-    for (const aspect of Object.values(SHAPES)) for (const lat of LATITUDES) {
-      const still = { sun: [] as Vector3[], earth: [] as Vector3[] };
-      for (const hour of hours) {
-        const { camera, p } = cameraAt(1, hour, lat, aspect);
-        const roof = new Vector3(0, 6 * p.grow, 0); // the house stands well clear of its lawn
-        const toEye = camera.position.clone().sub(roof), d = toEye.clone().normalize();
-        const centre = EARTH_CENTRE.clone().sub(roof);
-        const along = centre.dot(d);
-        const clear = along < 0 || Math.sqrt(centre.lengthSq() - along * along) > EARTH_R;
-        expect(clear, `lat ${lat} at ${hour}`).toBe(true);
-        const seen = roof.project(camera);
-        expect(Math.max(Math.abs(seen.x), Math.abs(seen.y))).toBeLessThan(1);
-        still.sun.push(p.sunPosition.clone().project(camera));
-        still.earth.push(EARTH_CENTRE.clone().project(camera));
+  it('keeps Earth in the picture all the way, and ends exactly at the view it was given', () => {
+    for (const aspect of Object.values(SHAPES)) for (const lat of LATITUDES) for (const hour of [2, 7, 13, 18, 22]) {
+      for (let lift = 0.35; lift <= 1; lift += 0.05) {
+        const { camera } = cameraAt(lift, hour, lat, aspect);
+        const near = camera.worldToLocal(EARTH_CENTRE.clone());
+        // The angle from the middle of the screen to Earth's edge stays inside the lens.
+        const off = Math.atan2(Math.hypot(near.x, near.y), -near.z) - Math.asin(Math.min(1, EARTH_R / near.length()));
+        expect(off, `lat ${lat} at ${hour}, lift ${lift}`).toBeLessThan(0.25);
       }
-      for (const list of Object.values(still)) for (const at of list) expect(at.distanceTo(list[0]!)).toBeLessThan(1e-3);
+      const { p } = cameraAt(1, hour, lat, aspect), end = arrivalAt(turnAt(hour), lat);
+      expect(p.position.distanceTo(end.position)).toBeLessThan(1e-6);
+      expect(p.quaternion.angleTo(end.quaternion)).toBeLessThan(1e-6);
+      expect(p.sunPosition.distanceTo(end.sunPosition)).toBeLessThan(1e-3);
     }
   });
 });
