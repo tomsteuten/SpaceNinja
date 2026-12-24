@@ -454,3 +454,51 @@ export function makeRover(): RoverModel {
   group.add(head);
   return { group, head };
 }
+
+/** Like the Apollo landers: gold foil and four legs below, a grey cabin with two sad windows above. Its ladder faces +z. */
+export function makeLander(): THREE.Group {
+  const group = new THREE.Group();
+  const foil = paint(0xd9a13c, 0.38, 0.55), grey = paint(0xb4b8bf, 0.6, 0.25), dark = paint(0x2b2e34, 0.5, 0.2), pale = paint(0xe4e4e0, 0.6), metal = paint(0x9aa0a8, 0.4, 0.6);
+  foil.flatShading = grey.flatShading = true;
+  const strut = (a: [number, number, number], b: [number, number, number], r: number, m: THREE.Material) => {
+    const from = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(from);
+    const bar = mesh(new THREE.CylinderGeometry(r, r, d.length(), 10), m);
+    bar.position.copy(from).addScaledVector(d, 0.5);
+    bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    group.add(bar);
+  };
+  const eighth = Math.PI / 8;
+  group.add(mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.72, 8).rotateY(eighth), foil, 0, 1.0, 0));
+  group.add(mesh(new THREE.CylinderGeometry(1.09, 1.09, 0.05, 8).rotateY(eighth), dark, 0, 1.38, 0));
+  group.add(mesh(new THREE.CylinderGeometry(0.18, 0.4, 0.36, 24, 1, true), dark, 0, 0.5, 0));
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2, at = (r: number, y: number, off = 0): [number, number, number] => [Math.sin(a) * r + Math.cos(a) * off, y, Math.cos(a) * r - Math.sin(a) * off];
+    strut(at(1.0, 1.25), at(1.72, 0.12), 0.05, foil);
+    for (const off of [-0.38, 0.38]) strut(at(0.98, 0.72, off), at(1.5, 0.45), 0.032, foil);
+    group.add(mesh(new THREE.CylinderGeometry(0.27, 0.2, 0.09, 24), foil, ...at(1.72, 0.06)));
+  }
+  // The ladder down the front leg.
+  for (const x of [-0.13, 0.13]) strut([x, 1.24, 1.1], [x, 0.34, 1.68], 0.018, pale);
+  for (let i = 0; i < 6; i++) strut([-0.13, 1.16 - i * 0.15, 1.15 + i * 0.097], [0.13, 1.16 - i * 0.15, 1.15 + i * 0.097], 0.016, pale);
+
+  // The cabin.
+  const cabin = mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.95, 10).rotateX(Math.PI / 2), grey, 0, 1.98, 0.12);
+  group.add(cabin, mesh(box(1.7, 0.62, 0.78, 0.12), grey, 0, 1.86, -0.2), mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.2, 16), dark, 0, 2.62, -0.1));
+  for (const s of [-1, 1]) {
+    const pane = new THREE.Shape([[0, 0], [0.24 * s, 0.05], [0.2 * s, 0.26], [0.02 * s, 0.24]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const glass = mesh(slab(pane, 0.02, 0.01), dark, s * 0.14, 2.06, 0.6);
+    group.add(glass);
+    group.add(mesh(new THREE.SphereGeometry(0.2, 16, 12), pale, s * 0.92, 1.8, -0.2));
+    strut([s * 0.75, 2.0, 0.2], [s * 1.12, 2.0, 0.2], 0.03, metal);
+    for (const y of [1.86, 2.14]) group.add(mesh(new THREE.ConeGeometry(0.07, 0.13, 12), metal, s * 1.12, y, 0.2));
+  }
+  group.add(mesh(box(0.42, 0.42, 0.04, 0.02), pale, 0, 1.72, 0.6));
+  // A dish for talking to Earth.
+  strut([0.45, 2.3, -0.3], [0.62, 2.86, -0.3], 0.02, metal);
+  const dish = mesh(new THREE.SphereGeometry(0.26, 20, 10, 0, Math.PI * 2, 0, 0.9), pale, 0.62, 2.72, -0.3);
+  dish.material.side = THREE.DoubleSide;
+  dish.rotation.x = Math.PI - 0.8;
+  dish.position.y = 3.02;
+  group.add(dish);
+  return group;
+}

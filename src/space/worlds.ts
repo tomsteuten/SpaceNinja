@@ -58,7 +58,7 @@ export const WORLDS: readonly World[] = [
   { id: 'makemake', name: 'Makemake', size: 0.112, orbit: 106, at: 5, day: 22.8, year: 111845, lean: 10, painted: true, fact: 'A tiny, frozen dwarf planet. Nobody has ever seen it up close.' },
   { id: 'eris', name: 'Eris', size: 0.182, orbit: 113, at: -5, day: 379, year: 204199, lean: 30, towards: 40, painted: true, fact: 'So far away that sunlight takes more than half a day to get here.' },
 
-  { id: 'moon', name: 'The Moon', parent: 'earth', size: 0.273, orbit: 2.2, at: 321, day: 0, year: 27.3, lean: 0, fact: 'Watch day come to the Moon. Its days are very long: two weeks of sunshine, then two weeks of dark.', line: 'moon' },
+  { id: 'moon', name: 'The Moon', land: true, parent: 'earth', size: 0.273, orbit: 2.2, at: 321, day: 0, year: 27.3, lean: 0, fact: 'Watch day come to the Moon. Its days are very long: two weeks of sunshine, then two weeks of dark.', line: 'moon' },
   { id: 'io', name: 'Io', parent: 'jupiter', size: 0.286, orbit: 1.36, at: 200, day: 0, year: 1.77, lean: 0, fact: 'Covered in volcanoes! Hundreds of them, and some are erupting right now.' },
   { id: 'europa', name: 'Europa', parent: 'jupiter', size: 0.245, orbit: 1.62, at: 100, day: 0, year: 3.55, lean: 0, fact: 'A ball of cracked ice, with a deep dark ocean hiding underneath.' },
   { id: 'ganymede', name: 'Ganymede', parent: 'jupiter', size: 0.413, orbit: 1.92, at: 150, day: 0, year: 7.15, lean: 0, fact: 'The biggest moon of all. It is even bigger than the planet Mercury.' },
@@ -75,6 +75,10 @@ export const worldOf = (id: string): World => {
   if (!world) throw new Error(`No world called ${id}`);
   return world;
 };
+/** Its name in the middle of a sentence. */
+export const called = (w: World) => w.name.replace(/^The /, 'the ');
+/** The planet a world belongs with on the map. */
+export const planetOf = (w: World) => (w.parent ? worldOf(w.parent) : w);
 export const PLANETS = WORLDS.filter((w) => !w.parent);
 export const moonsOf = (id: string) => WORLDS.filter((w) => w.parent === id);
 

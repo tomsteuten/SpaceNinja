@@ -39,12 +39,13 @@ body.named #names { visibility: visible; opacity: 1; }
 #names button { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 7px 5px; background: none; color: #fff; text-shadow: 0 1px 4px #000, 0 0 2px #000; white-space: nowrap; }
 #names svg { width: 22px; height: 22px; }
 /* A little Sun: you can land here. Dim until its morning has been seen. */
+#names .morning { display: contents; }
 #names .morning svg { filter: brightness(.55) saturate(.7); }
-#names .morning.seen svg { filter: drop-shadow(0 0 6px #ffb02e); }
+#names .seen .morning svg { filter: drop-shadow(0 0 6px #ffb02e); }
 
 #homepin { position: fixed; left: 0; top: 0; width: 46px; height: 46px; margin: -62px 0 0 -23px; border-radius: 50%; box-shadow: 0 2px 10px #0b123088; will-change: transform; }
 #homepin::after { content: ''; position: absolute; top: 42px; border: 8px solid transparent; border-top-color: #fffdf6; }
-#haze { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 60%, #d99a66, #a8603a); }
+#haze { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
 
 #hand { position: fixed; left: -14px; top: -4px; width: 64px; height: 64px; pointer-events: none; visibility: hidden; filter: drop-shadow(0 3px 6px #0b123088); }
 #hand.on { visibility: visible; }

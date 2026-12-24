@@ -1,8 +1,12 @@
 import { existsSync } from 'node:fs';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { ROCKET_SPOT } from '../garden/garden';
 import { frameFor } from '../garden/journey';
-import { landingPose } from './mars';
+import { gardenSun, turnAt } from '../garden/turning';
+import { landingPose } from './ground';
+import { LANDINGS } from './landings';
+import { EARTH_RADIUS, earthAt, earthLight, moonView, SUN_RADIUS, sunFromEarth } from './moon';
 import type { Body } from './system';
 import { between, eyeOf, FIRST, FOV, MAP_LOOK, mapShot, worldShot, type Room, type Shot } from './view';
 import { daySeconds, EARTH_DAY, mapSize, moonsOf, PLANETS, reach, shownSize, turnsInTwoYears, WORLDS, worldOf } from './worlds';
@@ -117,7 +121,7 @@ describe('the camera in space', () => {
   });
 });
 
-describe('standing on Mars', () => {
+describe('landing', () => {
   it('comes down from high up to the same view as in the garden, without a jump', () => {
     const framing = frameFor(4 / 3);
     const end = landingPose(1, framing);
@@ -131,4 +135,52 @@ describe('standing on Mars', () => {
       expect(b.position.distanceTo(a.position)).toBeLessThan(1.5);
     }
   });
+  it('is offered exactly where there is somewhere to stand', () => {
+    expect(WORLDS.filter((w) => w.land).map((w) => w.id).sort()).toEqual(Object.keys(LANDINGS).sort());
+  });
+});
+
+describe('Earth in the Moon\'s sky', () => {
+  const degrees = (a: number) => (a * 180) / Math.PI;
+  for (const { width, height } of ROOMS) for (const side of [1, -1] as const) {
+    const framing = frameFor(width / height), view = moonView(framing), earth = earthAt(side, framing), name = `${width}x${height}, side ${side}`;
+    const camera = new PerspectiveCamera(framing.groundFov, width / height, 0.3, 2600);
+    camera.position.copy(view.eye);
+    camera.rotation.x = view.pitch;
+    camera.updateMatrixWorld();
+
+    it(`is all in the picture, clear of the ground, the rocket and the Sun: ${name}`, () => {
+      const right = new Vector3().crossVectors(earth, new Vector3(0, 1, 0)).normalize(), up = new Vector3().crossVectors(right, earth);
+      const tip = ROCKET_SPOT.clone().add(new Vector3(0, 4.85, 0)).sub(view.eye).normalize();
+      expect(degrees(tip.angleTo(earth) - EARTH_RADIUS)).toBeGreaterThan(0.8);
+      for (let a = 0; a < 6.28; a += 0.2) {
+        const edge = earth.clone().addScaledVector(right, Math.cos(a) * Math.tan(EARTH_RADIUS)).addScaledVector(up, Math.sin(a) * Math.tan(EARTH_RADIUS));
+        expect(degrees(Math.asin(edge.clone().normalize().y))).toBeGreaterThan(4);
+        edge.multiplyScalar(900).add(view.eye).project(camera);
+        expect(Math.abs(edge.x)).toBeLessThan(0.99);
+        // On a wide screen the words are along the top, up to 500 pixels wide and three lines deep on a tall one.
+        const words = width > height && Math.abs(edge.x) * width < 500;
+        expect((1 - edge.y) * height / 2).toBeGreaterThan(words ? (height > 480 ? 112 : 74) : 10);
+      }
+      for (let hour = 5; hour < 19; hour += 0.1) {
+        const sun = gardenSun(turnAt(hour), 20 * side, view.sky);
+        expect(degrees(sun.angleTo(earth) - EARTH_RADIUS - SUN_RADIUS), `at ${hour}`).toBeGreaterThan(0.5);
+      }
+    });
+
+    it(`is lit from the Sun's side, by as much as it should be: ${name}`, () => {
+      const lit = (hour: number) => (1 - earthLight(turnAt(hour), side, framing).dot(earth)) / 2;
+      expect(lit(5.1)).toBeGreaterThan(0.85); // nearly full before dawn
+      expect(lit(6)).toBeGreaterThan(lit(9));
+      expect(lit(9)).toBeGreaterThan(lit(12));
+      for (let hour = 5; hour < 19; hour += 0.5) {
+        const turn = turnAt(hour), light = earthLight(turn, side, framing), sun = gardenSun(turn, 20 * side, view.sky);
+        expect(light.length()).toBeCloseTo(1);
+        // Across the picture the lit edge points at the Sun.
+        const flat = (v: Vector3) => v.clone().addScaledVector(earth, -v.dot(earth)).normalize();
+        expect(flat(light).dot(flat(sun)), `at ${hour}`).toBeCloseTo(1, 3);
+        if (sunFromEarth(turn, framing) > 0.2) expect(light.angleTo(earth)).toBeCloseTo(sunFromEarth(turn, framing), 3);
+      }
+    });
+  }
 });

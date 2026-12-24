@@ -91,6 +91,31 @@ test('night falls, the rocket climbs, worlds are visited and the garden is still
   await expect(world('Mars')).toHaveClass(/seen/);
   await expect(page.locator('#words')).toContainText('You saw morning on Mars');
 
+  // The Moon has no name on the map, so the little Sun by Earth leads there. The same again: down in the
+  // dark, bring the morning, and back to a map that remembers it.
+  await expect(world('Earth')).not.toHaveClass(/seen/);
+  await world('Earth').click();
+  await run(page, 6);
+  await settled(page, { focus: 'earth', flying: false });
+  await world('The Moon').click();
+  await run(page, 4);
+  await settled(page, { focus: 'moon', flying: false });
+  await page.getByRole('button', { name: 'Land on the Moon' }).click();
+  await run(page, 7);
+  await settled(page, { dive: 1, focus: 'moon', mornings: ['mars'] });
+  await expect(page.locator('#words')).toContainText('still dark on the Moon');
+  const night = (await state(page)).landTurn;
+  await drag(page, [width * 0.6, height * 0.3], [width * 0.3, height * 0.3]);
+  expect((await state(page)).landTurn).toBeLessThan(night + 0.1);
+  await drag(page, [width * 0.3, height * 0.3], [width * 0.6, height * 0.3]);
+  await settled(page, { mornings: ['mars', 'moon'] });
+  await expect(page.locator('#words')).toContainText('sky stays black');
+  await page.getByRole('button', { name: 'Fly up to space' }).click();
+  await run(page, 12);
+  await settled(page, { focus: null, flying: false, dive: 0 });
+  await expect(world('Earth')).toHaveClass(/seen/);
+  await expect(page.locator('#words')).toContainText('You saw morning on the Moon');
+
   // Home is through Earth, and always in time for the Sun to come up.
   await world('Earth').click();
   await run(page, 6);
@@ -99,5 +124,5 @@ test('night falls, the rocket climbs, worlds are visited and the garden is still
   await run(page, 14);
   await settled(page, { travel: 0, heading: 0 });
   await run(page, 6);
-  await settled(page, { day: true, mornings: ['mars', 'earth'] });
+  await settled(page, { day: true, mornings: ['mars', 'moon', 'earth'] });
 });

@@ -132,7 +132,8 @@ test('Sun: drag the rocket from the Sun to Earth and on to a star, and back', as
   await page.setViewportSize({ width: view.height, height: view.width });
   await expect(toy).toBeVisible();
   await expect(thumb).toHaveAttribute('aria-valuenow', '100');
-  await expect.poll(async () => { await noOverlap().catch(() => { throw new Error('layout'); }); return true; }).toBe(true);
+  // The layout follows the resize a moment later. `toPass` tries again after a failure; `expect.poll` gives up on a throw.
+  await expect(noOverlap).toPass({ timeout: 45000 });
   await page.setViewportSize(view);
 
   await back.click();
