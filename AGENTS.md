@@ -37,6 +37,8 @@ reason no longer holds or something works better. Then change the reason too, an
   in London and in Sydney, where the Sun goes the other way. Then the browser tests, on one screen size to be quick:
   `npx playwright test --project=phone`. GitHub runs all three on every push (10-20 minutes).
 - A browser test that fails: run it alone once more first. A busy machine causes false timeouts.
+- Watch it as a film of silent frames too, and ask what somebody would say is moving. If "the Sun goes round us" is possible,
+  fix that first. While Earth turns, the camera must not turn with it.
 - Tests are for the five things above and for bugs that must not come back. Judge a flow by whether the goal is reached,
   not by its route or its words, so that the design stays free to change.
 - Nothing here replaces a real phone and a real child. Say what has not been tried on one.
@@ -56,13 +58,13 @@ npm run build:garden        # the whole game in one file, dist-garden/index.html
 ## Where things are
 
 ```text
-index.html, src/garden/   the game: garden, goal, words, voice, and the frame loop (main.ts)
+index.html, src/garden/   the game: garden, beside Earth (beside.ts), camera (letgo.ts), places and words (main.ts)
 src/space/                worlds, maps, camera, landings
 e2e/garden.pw.ts          its browser tests
 sw/, src/session/offline.ts, src/pictures/   shared with the old game
 docs/design.md            the design now, and why
 docs/playtests.md         what happened when somebody played
-docs/plan-teaching.md     the plan for teaching that Earth turns; prototype: turn.html, src/garden/turnEarth.ts and letgo.ts
+docs/test-of-the-idea.md  how to find out whether it teaches: what to ask a child, and frames to watch in silence
 classic.html, the rest of src/, content/, design/, e2e/old-game/, docs/old-game/   the old game
 ```
 

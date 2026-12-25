@@ -15,10 +15,8 @@ export interface Landing {
   fetch?(): void;
   /** What hides the change of scene on the way down: the colour of the air, or the dark. */
   veil: string;
-  /** The colours of its little window on the map: the ground, and the sky by day. */
-  window: { ground: string; sky: string };
   words: {
-    /** On landing, before dawn. What to do is said after it. */
+    /** On landing, before dawn. That morning is coming is said after it. */
     dark: string;
     /** What is special about the morning, once we have been turned round to the Sun. */
     sunrise: string;
@@ -28,13 +26,11 @@ export interface Landing {
   };
 }
 
-/** In the order their mornings are suggested. */
 export const LANDINGS: Record<string, Landing> = {
   moon: {
     create: createMoon,
     fetch: fetchLand,
     veil: '#05060a',
-    window: { ground: '#b4b8c4', sky: '#05060f' },
     words: {
       dark: 'It is still dark on the Moon. See the big blue ball? That is Earth!',
       sunrise: 'There is no air here, so the sky stays black.',
@@ -45,7 +41,6 @@ export const LANDINGS: Record<string, Landing> = {
   mars: {
     create: createMars,
     veil: 'radial-gradient(circle at 50% 60%, #d99a66, #a8603a)',
-    window: { ground: '#c4562f', sky: '#e8b083' },
     words: {
       dark: 'It is still dark on Mars. See the bright star? That is Earth!',
       sunrise: 'The Sun looks smaller here, because it is further away.',

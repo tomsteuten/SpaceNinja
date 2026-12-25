@@ -1,6 +1,6 @@
 # How young children come to understand day, night and the Moon
 
-What the [teaching plan](plan-teaching.md) rests on.
+What [the design](design.md) of the central moment rests on.
 
 The papers could not be opened from here; this is from abstracts and search extracts. Check a number before quoting it.
 

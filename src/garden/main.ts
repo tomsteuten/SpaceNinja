@@ -898,6 +898,8 @@ function start() {
         reach.setFromObject((place === 'space' ? groundOf(focus!) : garden).friends.find((f) => f.voice === who)!.group).getCenter(spot).project(camera);
         return [((spot.x + 1) / 2) * innerWidth, ((1 - spot.y) / 2) * innerHeight];
       },
+      /** The way the house goes over the picture as Earth is turned this much from where it is. */
+      turning: (by: number) => { draw(); return Array.from({ length: 13 }, (_, i) => { const p = nearby.house(earthside.turn + (by * i) / 12); return [p.x, p.y]; }); },
       houses: () => { draw(); const a = nearby.house(earthside.turn), b = nearby.farHouse(); return { home: [a.x, a.y], far: [b.x, b.y] }; },
       /** Where a world is on the screen, for a test's finger. */
       find(id: string) {

@@ -1,7 +1,8 @@
 # Playtests
 
 What happened when somebody played, newest first, and what changed because of it. Seeing a child play counts for most.
-Say who played: a test by an assistant finds places to get stuck, not whether it is fun.
+Say who played: a test by an assistant finds places to get stuck, not whether it is fun. What to ask a child, and what counts
+as understood, is in [the test that can fail](test-of-the-idea.md).
 
 ## The game since the restart
 
@@ -9,7 +10,8 @@ Say who played: a test by an assistant finds places to get stuck, not whether it
 
 - Looks and feels great, but fails at the main thing, teaching why the Sun rises and sets: it feels as if the Sun goes
   round Earth. It should show how Earth really spins and goes round the Sun, and why the Moon looks the way it does. It does
-  not have to do that on every world. See "Being changed" in [the design](design.md).
+  not have to do that on every world. 
+  **Led to:** Earth is what turns under the finger now, and the camera lets go of it at sunset. See [the design](design.md).
 
 ### 25 December 2026: an assistant, played from pictures, on three screen sizes
 

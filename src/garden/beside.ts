@@ -339,7 +339,7 @@ export function createEarthside(n: Needs): Earthside {
       const at = (x: number) => (mode === 'turn' ? nearby.house(x) : mode === 'moon' ? nearby.moonSpot(x) : nearby.yearSpot(x));
       return { at: 'path', held: grip !== null, path: Array.from({ length: 25 }, (_, i) => at(lerp(now, to, i / 24))) };
     },
-    state: () => ({ mode, step, rested: !wanted(), turn, phase, year: year.now, rounds, opened, far, held: heavy()?.held ?? 0, sun: { ...nearby.sun }, mixing: k < 1 }),
+    state: () => ({ mode, step, rested: !wanted(), turn, phase, year: year.now, rounds, opened, window: far ? 'far' : 'home', held: heavy()?.held ?? 0, sun: { ...nearby.sun }, mixing: k < 1 }),
   };
   const layoutBox = (s: Beside): Box | null => {
     if (opened <= 0) return null;
