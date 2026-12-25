@@ -21,13 +21,17 @@
   <div id="haze"></div>
   <nav id="names" aria-label="Worlds"></nav>
   <button id="homepin" type="button" aria-label="Your house: fly home" hidden></button>
-  <div id="hand" aria-hidden="true"></div>
   <button id="back" type="button" aria-label="Back to all the worlds"></button>
   <button id="sound" type="button" aria-label="Sound" aria-pressed="true"></button>
   <div id="foot">
     <button id="words" type="button" aria-live="polite"><b></b><span></span></button>
     <button id="fly" type="button" aria-label="Fly up to space"></button>
   </div>
+  <div id="start">
+    <button id="play" type="button" aria-label="Play"><svg viewBox="0 0 32 32"><path d="M10 6.5v19a1.5 1.5 0 0 0 2.3 1.3l14.4-9.5a1.5 1.5 0 0 0 0-2.6L12.3 5.2A1.5 1.5 0 0 0 10 6.5Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></button>
+    <button id="again" type="button" aria-label="Play the first trip again" hidden></button>
+  </div>
+  <div id="hint" aria-hidden="true"></div>
   <div id="cover"><i></i></div>
   <script type="module" src="/src/garden/main.ts"></script>
 </body>

@@ -1,7 +1,6 @@
 /*
- * The garden (the front page): the Sun only goes forward, the rocket climbs, worlds can be visited, and
- * the garden is still there. One pass with real pointer input; the maths is covered in
- * src/garden/garden.test.ts and src/space/space.test.ts.
+ * The garden (the front page): the first trip, one thing at a time; then everywhere, freely. With real
+ * pointer input; the maths is covered in src/garden and src/space.
  */
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
@@ -25,9 +24,108 @@ async function drag(page: Page, from: [number, number], to: [number, number]) {
   await page.mouse.up();
 }
 
-test('night falls, the rocket climbs, worlds are visited and the garden is still there', async ({ page }) => {
+const play = (page: Page) => page.getByRole('button', { name: 'Play', exact: true }).click();
+/** As if the first trip had been done on an earlier visit. */
+const tripDone = (page: Page) => page.addInitScript(() => localStorage.setItem('spaceninja:first-trip', 'done'));
+/** Let time pass until the trip asks for something. */
+const asks = async (page: Page, step: string) => {
+  await expect.poll(async () => { await run(page, 1); return (await state(page)).step; }, { intervals: [60] }).toBe(step);
+  await run(page, 12); // to the end of what it has to say
+  await page.evaluate(() => (window as any).garden.draw());
+};
+const pointsAt = (page: Page, what: string) => expect(page.locator('#hint')).toHaveAttribute('data-at', what);
+
+test('the first trip asks for one thing at a time, out loud, and nothing else works', async ({ page }) => {
+  // A device voice that finishes at once and remembers what it said.
+  await page.addInitScript(() => {
+    const said: string[] = (window as any).said = [];
+    class Line extends EventTarget { onend: (() => void) | null = null; constructor(public text: string) { super(); } }
+    const voice = { name: 'Test', lang: 'en-GB', localService: true, default: true };
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: Line });
+    Object.defineProperty(window, 'speechSynthesis', { value: { speaking: false, pending: false, getVoices: () => [voice], addEventListener() {}, cancel() {}, speak(line: Line) { said.push(line.text); line.onend?.(); } } });
+  });
+  const said = () => page.evaluate(() => (window as any).said as string[]);
   await page.goto('/');
   await expect(page.locator('#cover')).toHaveClass(/away/);
+  const { width, height } = page.viewportSize()!;
+  const back = page.locator('#back'), fly = page.locator('#fly'), again = page.getByRole('button', { name: 'Play the first trip again' });
+
+  // Nothing is said before the first touch, because browsers would not play it.
+  await pointsAt(page, 'start');
+  await expect(again).toBeHidden();
+  expect(await said()).toEqual([]);
+  await play(page);
+  expect(await said()).toEqual(['Look, there is the Sun! Can you pull it down?']);
+  await run(page, 0.1);
+
+  // Pull the Sun down. There is no button yet, and touching something else only asks again.
+  await pointsAt(page, 'sun');
+  await expect(fly).toBeHidden();
+  await expect(back).toBeHidden();
+  await page.mouse.click(width * 0.5, height * 0.65);
+  expect(await state(page)).toMatchObject({ travel: 0, heading: 0, step: 'night' });
+  expect((await said()).at(-1)).toBe('Pull the Sun down!');
+  // Downwards works as well as along, since that is what the words say.
+  await drag(page, [width * 0.5, height * 0.2], [width * 0.5, height * 0.6]);
+  expect((await state(page)).turn).toBeGreaterThan(0.4);
+  await drag(page, [width * 0.2, height * 0.3], [width * 0.8, height * 0.3]);
+  await asks(page, 'launch');
+  await pointsAt(page, 'button');
+  // The night waits, however long the child does.
+  await run(page, 60);
+  expect(await state(page)).toMatchObject({ day: false, step: 'launch' });
+  await fly.click();
+
+  await asks(page, 'moon');
+  await pointsAt(page, 'moon');
+  await expect(fly).toBeHidden();
+  const earth = await page.evaluate(() => (window as any).garden.find('earth'));
+  await page.mouse.click(earth[0], earth[1]);
+  await page.keyboard.press('Escape');
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 200);
+  await drag(page, [width * 0.2, height * 0.5], [width * 0.7, height * 0.5]);
+  await run(page, 8); // the view comes back to the Moon by itself
+  expect(await state(page)).toMatchObject({ focus: 'earth', step: 'moon' });
+  const moon = await page.evaluate(() => (window as any).garden.find('moon'));
+  await page.mouse.click(moon[0], moon[1]);
+
+  await asks(page, 'land');
+  await pointsAt(page, 'button');
+  await expect(back).toBeHidden();
+  await page.getByRole('button', { name: 'Land on the Moon' }).click();
+  await expect.poll(async () => { await run(page, 1); return (await state(page)).step; }, { intervals: [60] }).toBe('morning');
+  // A child who only watches sees the hand bring the morning.
+  await asks(page, 'leave');
+  await fly.click();
+  await asks(page, 'home');
+  await pointsAt(page, 'button');
+  await page.getByRole('button', { name: 'Fly home to the garden', exact: true }).click();
+  await expect.poll(async () => { await run(page, 1); return (await state(page)).step; }, { intervals: [60] }).toBe('wake');
+  expect(await state(page)).toMatchObject({ trip: true, day: false });
+  await drag(page, [width * 0.3, height * 0.7], [width * 0.3, height * 0.3]);
+  await run(page, 1);
+  expect(await state(page)).toMatchObject({ trip: false, day: true, mornings: ['moon', 'earth'] });
+  await run(page, 10);
+  expect((await said()).slice(-2)).toEqual(['Good morning! The Sun did not move. Earth turned you back to it.', 'Now you can fly anywhere! Press the rocket.']);
+  await page.evaluate(() => (window as any).garden.draw());
+  await pointsAt(page, 'button');
+
+  // Remembered next time, and there to be played again: at the start, or by the arrow from the garden.
+  await page.reload();
+  await expect(page.locator('#cover')).toHaveClass(/away/);
+  expect(await state(page)).toMatchObject({ trip: false });
+  await play(page);
+  await expect(page.getByRole('button', { name: 'Fly up to space' })).toBeVisible();
+  await back.click();
+  await again.click();
+  expect(await state(page)).toMatchObject({ trip: true, day: true, step: 'night' });
+});
+
+test('night falls, the rocket climbs, worlds are visited and the garden is still there', async ({ page }) => {
+  await tripDone(page);
+  await page.goto('/');
+  await expect(page.locator('#cover')).toHaveClass(/away/);
+  await play(page);
   const { width, height } = page.viewportSize()!;
   await run(page, 0.1);
   const first = (await state(page)).turn;
@@ -60,6 +158,7 @@ test('night falls, the rocket climbs, worlds are visited and the garden is still
   await back.click();
   await run(page, 4);
   await settled(page, { focus: null, flying: false });
+  await page.evaluate(() => (window as any).garden.draw());
   const [x, y] = await page.evaluate(() => (window as any).garden.find('jupiter'));
   await page.mouse.click(x, y);
   await run(page, 6);
@@ -134,5 +233,6 @@ test('the front page opens again with no signal', async ({ page, context }) => {
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#cover')).toHaveClass(/away/);
-  await expect(page.getByRole('button', { name: 'Fly up to space' })).toBeVisible();
+  await play(page);
+  await expect(page.locator('#words')).toContainText('Look, there is the Sun');
 });

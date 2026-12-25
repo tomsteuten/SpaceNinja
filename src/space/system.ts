@@ -67,7 +67,10 @@ export interface System {
     map: number;
     /** 0 to 1: how much of everything but Earth has appeared since the launch. */
     shown: number;
-    time: number; dt: number; ratio: number; size: THREE.Vector2;
+    time: number;
+    /** Seconds the moons have been going round. */
+    moons: number;
+    dt: number; ratio: number; size: THREE.Vector2;
     /** The world visited, and the one being left. Every other planet is just a dot in the sky. */
     focus: string | null; leaving: string | null;
   }): void;
@@ -303,7 +306,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
       return best;
     },
 
-    update({ camera, turn, year, map, shown, time, dt, ratio, size, focus, leaving }) {
+    update({ camera, turn, year, map, shown, time, moons, dt, ratio, size, focus, leaving }) {
       mapped = map > 0.5;
       const near = focus ? made.get(focus)!.world : null;
       const familyOf = (id: string | null) => (id ? made.get(id)!.world.parent ?? id : null);
@@ -311,7 +314,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
       const settle = dt > 0 ? 1 - Math.exp(-dt * 3) : 1;
       for (const body of made.values()) {
         const w = body.world;
-        place(w, year, time, body.position);
+        place(w, year, moons, body.position);
         if (w.parent) body.position.add(made.get(w.parent)!.position);
         const appear = w.id === 'earth' || w.id === 'sun' ? 1 : shown;
         const mine = (w.parent ?? w.id) === family, his = (w.parent ?? w.id) === other;

@@ -8,7 +8,7 @@ import { landingPose } from './ground';
 import { LANDINGS } from './landings';
 import { EARTH_RADIUS, earthAt, earthLight, moonView, SUN_RADIUS, sunFromEarth } from './moon';
 import type { Body } from './system';
-import { between, eyeOf, FIRST, FOV, MAP_LOOK, mapShot, worldShot, type Room, type Shot } from './view';
+import { between, clearOf, eyeOf, FIRST, firstView, FOV, MAP_LOOK, mapShot, worldShot, type Room, type Shot } from './view';
 import { daySeconds, EARTH_DAY, mapSize, moonsOf, PLANETS, reach, shownSize, turnsInTwoYears, WORLDS, worldOf } from './worlds';
 
 const ROOMS: Room[] = [
@@ -92,6 +92,15 @@ describe('the camera in space', () => {
         expect(Math.abs(at.x), `${m.id} at ${a}`).toBeLessThan(1);
         expect(Math.abs(at.y), `${m.id} at ${a}`).toBeLessThan(1);
       }
+    }
+  });
+
+  it('is never inside or behind the planet when it arrives beside a moon', () => {
+    for (const room of ROOMS) for (const w of WORLDS.filter((o) => o.parent)) for (let a = 0; a < 360; a += 5) {
+      const planet = bodyOf(w.parent!), moon = bodyOf(w.id), t = (a * Math.PI) / 180;
+      const lean = w.id === 'moon' ? 0 : (planet.world.lean * Math.PI) / 180, towards = ((planet.world.towards ?? 0) * Math.PI) / 180;
+      moon.position.set(Math.cos(t), 0, -Math.sin(t)).multiplyScalar(w.orbit * planet.radius).applyAxisAngle(new Vector3(Math.sin(towards), 0, -Math.cos(towards)), lean).add(planet.position);
+      expect(clearOf(planet, worldShot(moon, firstView(moon, planet, room), room)), `${w.id} at ${a}`).toBe(true);
     }
   });
 

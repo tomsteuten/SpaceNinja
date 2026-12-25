@@ -49,6 +49,18 @@ export function worldShot(body: Body, look: Look, room: Room): Shot {
   return { centre: body.position.clone(), quaternion, distance: distance * look.zoom };
 }
 
+/** Whether the camera beside a moon would be clear of the planet it goes round, and not inside or behind it. */
+export function clearOf(planet: Body, shot: Shot): boolean {
+  const eye = eyeOf(shot).sub(shot.centre), to = planet.position.clone().sub(shot.centre), length = eye.length();
+  eye.divideScalar(length);
+  return to.distanceTo(eye.multiplyScalar(clamp(to.dot(eye), 0, length))) > shownSize(planet.world) * UNIT * 1.15;
+}
+/** The first look at a world: from its morning side, or for a moon the evening side if its planet is in the way. */
+export function firstView(body: Body, planet: Body | undefined, room: Room): Look {
+  const look = { ...FIRST, pitch: body.world.from ?? FIRST.pitch };
+  return !planet || clearOf(planet, worldShot(body, look, room)) ? look : { ...look, yaw: -look.yaw };
+}
+
 /** Above the whole system: the Sun at the left of a wide screen, at the top of a tall one. */
 export function mapShot(look: Look, room: Room): Shot {
   const tall = isTall(room);
