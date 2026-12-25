@@ -334,7 +334,7 @@ function start() {
     flight = { from, shot: before, k: 0, seconds: flightSeconds(from, to), map, heading: Math.hypot(way.x, way.y) > 1 ? clamp(Math.atan2(-way.x, way.y), -1.9, 1.9) : 0 };
     if (to) { if (to.parent) system.sharpen(to.parent); system.sharpen(to.id); system.face(to.id, look.yaw, flight.seconds + 2); }
     visit = 0;
-    show(to ? `Off to ${called(to)}!` : out ? 'Look at all the worlds!' : 'Back to the map!');
+    show(to ? `Off to ${called(to)}!` : out ? 'Look at all the worlds!' : 'Let’s look at the map!');
     dress();
     if (calm.matches) { const f = flight; cut(() => { if (flight === f) land(); }); }
   };
@@ -358,7 +358,7 @@ function start() {
       news = '';
       return;
     }
-    show(focus.fact, focus.name, ...(focus.painted ? ['Nobody has a photo of it yet, so this picture is a guess!'] : []), ...(focus.parent || !focus.orbit ? [] : [yearLine(focus)]));
+    show(focus.fact, focus.name, ...(focus.painted ? ['Nobody has a photo of it yet, so this picture is a guess!'] : []), ...(tour || focus.parent || !focus.orbit ? [] : [yearLine(focus)]));
     nudge(!!focus.land || (focus.id === 'earth' && !waiting(focus)));
   };
 
