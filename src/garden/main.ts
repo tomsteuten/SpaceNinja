@@ -55,6 +55,8 @@ back.innerHTML = '<svg viewBox="0 0 32 32" fill="none" stroke="#2d5fd0" stroke-w
 
 /** The rocket on its pad roars for this long, in seconds, before it lifts; and it comes down again in this long. */
 const IGNITION = 1, TOUCHDOWN = 2.4;
+/** When the first trip begins, and how long before evening a later one may be for time to run on to it. */
+const FIRST_TRIP = turnAt(15.2), SOON = 72 * DEG2RAD;
 /** How fast the garden turns as the Sun sinks, and while the camera is leaving, in radians a second. */
 const SINK = 5.2 * DEG2RAD, LEAVE = 6.5 * DEG2RAD, LEAVE_SECONDS = 8;
 /** A landing or take-off, in seconds, and how much of it is spent in space before the ground. */
@@ -113,7 +115,7 @@ function start() {
   /** `space` is the map, or beside a world, or standing on one. */
   let place: 'garden' | /** The rocket goes and the Sun sinks. */ 'blast' | /** The camera has let go. */ 'leave' | 'earth' | 'space' = 'garden';
   let gone = 0; // seconds since the rocket was pressed, or how far the camera has gone
-  let run = { from: 0, by: 0, seconds: 1 }; // time running on to the evening
+  let run = { from: 0, by: 0, seconds: 1, late: false }; // time running on to the evening, or `late`: it is not
   let rocketDown = 0; // seconds until the rocket is back on its pad
   let toMap = false; // on the way out from beside Earth
   let next: Next | null = null, reminders = 0; // what there is to touch now (goal.ts), and how often it has been asked for
@@ -156,7 +158,9 @@ function start() {
     show: (line, ...then) => show(line, '', ...then), busy, waiting: () => queue.length > 0,
     learned: (mode) => { lit.add(mode); savePictures(lit); dress(); },
   });
-  earthside.turn = turnNow(clock(), home);
+  /** The first trip begins in the afternoon, so that the Sun is there to be watched. After that it is the time it really is. */
+  const opening = () => (lit.has('turn') ? turnNow(clock(), home) : FIRST_TRIP);
+  earthside.turn = opening();
 
   const resize = () => {
     const w = innerWidth, h = innerHeight;
@@ -291,7 +295,7 @@ function start() {
     gate.hidden = true;
     sound.wake();
     idle = 0;
-    if (afresh) { lit.clear(); seen.clear(); savePictures(lit); mapVisits = 0; }
+    if (afresh) { lit.clear(); seen.clear(); savePictures(lit); mapVisits = 0; earthside.turn = opening(); }
     dress();
     const [first, ...then] = hello();
     show(first, '', ...then);
@@ -310,18 +314,23 @@ function start() {
   gate.addEventListener('click', () => begin(false));
   again.addEventListener('click', (e) => { e.stopPropagation(); begin(true); });
 
-  /** The rocket goes, and time runs on to the evening. */
+  /**
+   * The rocket goes, and time runs on to the evening. Not from the night or the morning, though: the Sun would race
+   * right across the sky, which is the one thing not to show. Then we just come out beside Earth, as it is now.
+   */
   const launch = () => {
     if (place !== 'garden' || rocketDown > 0) return;
     sound.wake();
+    // Home again before Earth was ever turned: from the afternoon, as at first.
+    if (!lit.has('turn') && euclideanModulo(LET_GO - earthside.turn, TAU) > SOON) { cut(() => { earthside.turn = FIRST_TRIP; launch(); }); return; }
     sound.hush();
     place = 'blast';
     gone = 0;
-    const by = euclideanModulo(LET_GO - earthside.turn, TAU), last = 12 * DEG2RAD, first = Math.max(0.02, by - last);
-    run = { from: earthside.turn, by: first, seconds: clamp(first / (32 * DEG2RAD), 4.2, 8) };
-    show('Up, up, up! Now watch the Sun.');
+    const by = euclideanModulo(LET_GO - earthside.turn, TAU), late = by > SOON, last = 12 * DEG2RAD, first = Math.max(0.02, by - last);
+    run = { from: earthside.turn, by: first, seconds: clamp(first / (32 * DEG2RAD), 4.2, 8), late };
+    show(late ? 'Up, up, up!' : 'Up, up, up! Now watch the Sun.');
     dress();
-    if (calm.matches) cut(() => { earthside.turn = LET_GO; letGoNow(); });
+    if (calm.matches) if (late) hurry(); else cut(() => { earthside.turn = LET_GO; letGoNow(); });
   };
   /** Just before the Sun touches the ground, so that it can be seen to stop. */
   const letGoNow = () => {
@@ -340,7 +349,14 @@ function start() {
     dress();
   };
   /** Somebody who has seen it before may go straight on. */
-  const hurry = () => { if (lit.has('turn') && !cover.classList.contains('cut')) cut(() => { if (place === 'blast') place = 'leave'; earthside.turn = turnAt(20.6); arrive(); }); };
+  const hurry = () => {
+    if (!lit.has('turn') || cover.classList.contains('cut')) return;
+    cut(() => {
+      const now = run.late ? earthside.turn : turnAt(20.6);
+      place = 'leave'; arrive();
+      earthside.turn = now;
+    });
+  };
 
   const choose = (mode: Mode) => {
     if (place !== 'earth' || toMap || earthside.goingIn) return;
@@ -699,6 +715,7 @@ function start() {
       if (calm.matches) return;
       gone += dt;
       // Ending at the pace the Sun sinks at, so that nothing jumps when the camera lets go.
+      if (run.late) { if (gone > 4.4) hurry(); return; }
       const { from, by, seconds } = run, u = Math.min(1, gone / seconds), end = Math.min(3, (SINK * seconds) / by);
       earthside.turn = from + by * (u * u * (3 - 2 * u) + end * u * u * (u - 1)) + Math.max(0, gone - seconds) * SINK;
       if (earthside.turn >= from + euclideanModulo(LET_GO - from, TAU)) letGoNow();

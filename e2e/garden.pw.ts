@@ -284,9 +284,31 @@ for (const [name, saved] of [['one morning', ['moon', 'earth']], ['every morning
   await expect.poll(async () => { await run(page, 1); return (await state(page)).points; }, { intervals: [60] }).toBe('path');
 });
 
-test('the front page opens at the time of day it is, by night too', async ({ page }) => {
+/** Which way the Sun is in the garden, over and over, until we are beside Earth. */
+async function watchUp(page: Page): Promise<number[]> {
+  const hours: number[] = [];
+  await play(page);
+  await run(page, 0.1);
+  await rocket(page);
+  await expect.poll(async () => { await run(page, 0.5); const s = await state(page); if (s.place === 'blast') hours.push(s.hour); return s.place; }, { intervals: [40] }).toBe('earth');
+  return hours;
+}
+
+test('the first trip begins in the afternoon at any time, so that the Sun is there to be watched', async ({ page }) => {
   await open(page, '2026-12-25T23:30Z');
+  const first = await state(page);
+  expect(first.day).toBe(true);
+  for (const hour of await watchUp(page)) { expect(hour).toBeGreaterThan(12); expect(hour).toBeLessThan(18); }
+});
+
+test('later on it is the time it really is, and by night the Sun does not race across the sky', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('spaceninja:pictures', '["turn"]'));
+  await open(page, '2026-12-25T23:30Z');
+  const { hour } = await state(page);
   expect((await state(page)).day).toBe((await page.evaluate(() => { const h = new Date('2026-12-25T23:30Z').getHours(); return h > 8 && h < 16; })));
+  for (const later of await watchUp(page)) expect(later).toBeCloseTo(hour, 1);
+  expect((await state(page)).hour).toBeCloseTo(hour, 0);
+  await expect(page.locator('#pictures')).toBeVisible();
 });
 
 test('the front page opens again with no signal', async ({ page, context }) => {

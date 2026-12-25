@@ -42,7 +42,11 @@ the few things that stay are in [AGENTS.md](../AGENTS.md). "Owner" and "playtest
 
 ## The trip
 
-- **The garden opens at the real time of day** for the device's time zone, by the Sun's real height, because the clock alone
+- **The first trip begins in the afternoon,** whatever the time, so that the Sun is there to be watched. Coming home from it is coming
+  home to the time it really is. Later, from a night or a morning, the rocket goes and we come out beside Earth as it is now.
+  Why: running on to the evening from there sent the Sun and the Moon racing right across the sky, the very idea this is
+  meant to undo, and in winter most play is after dark.
+- **After that the garden opens at the real time of day** for the device's time zone, by the Sun's real height, because the clock alone
   is wrong in June and December. Nothing there moves until the rocket goes. The real Moon is in the sky when it is up.
 - **What to touch next is worked out in one place** (`nextAt` in `goal.ts`), from where the child is and not from a stored step, so
   wandering or reloading cannot leave it wrong. Something `soft` is only pointed at after a wait, so exploring is not interrupted.
