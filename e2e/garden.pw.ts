@@ -16,6 +16,7 @@ const find = (page: Page, id: string) => garden<Spot>(page, 'find', id);
 /** With reduced motion a trip is a short timed cut, so let time pass until it is over, whichever way it goes. */
 const until = async (page: Page, expected: object, step = 1) => {
   await expect.poll(async () => { await run(page, step); return state(page); }, { intervals: [80] }).toMatchObject(expected);
+  await garden(page, 'draw'); // `run` stops the animation, and the cut may have ended since it last drew
 };
 const open = async (page: Page, now = '2026-12-25T15:00Z') => {
   await page.goto(`/?now=${now}`);
