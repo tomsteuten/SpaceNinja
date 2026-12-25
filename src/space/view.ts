@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { EARTH_R as UNIT } from '../garden/turning';
-import { moonsOf, shownSize, WORLDS, type World } from './worlds';
+import { isNear, mapSize, moonsOf, shownSize, WORLDS, type World } from './worlds';
 import type { Body } from './system';
 
 const { DEG2RAD, lerp, smoothstep, clamp } = THREE.MathUtils;
@@ -24,6 +24,8 @@ export interface Look { yaw: number; pitch: number; zoom: number }
 export const FIRST: Look = { yaw: -62, pitch: 14, zoom: 1 };
 /** Zooming out further than this goes back to the map. */
 export const FARTHEST = 1.7;
+/** On the map, zooming past these goes out to all the worlds, or back in to the near ones. */
+export const MAP_OUT = 1.18, MAP_IN = 0.62;
 export const MAP_LOOK: Look = { yaw: 0, pitch: 0, zoom: 1 };
 export const isTall = (room: Room) => room.width < room.height * 0.95;
 
@@ -61,8 +63,11 @@ export function firstView(body: Body, planet: Body | undefined, room: Room): Loo
   return !planet || clearOf(planet, worldShot(body, look, room)) ? look : { ...look, yaw: -look.yaw };
 }
 
-/** Above the whole system: the Sun at the left of a wide screen, at the top of a tall one. */
-export function mapShot(look: Look, room: Room): Shot {
+/**
+ * Looking down on the planets, with the Sun at the left of a wide screen and at the top of a tall one:
+ * `far` is all of them, otherwise only the Sun and the four nearest, close enough to be big.
+ */
+export function mapShot(look: Look, room: Room, far: boolean): Shot {
   const tall = isTall(room);
   const tip = (tall ? 58 : 40) * DEG2RAD;
   const from = tall ? new THREE.Vector3(Math.cos(tip), Math.sin(tip), 0) : new THREE.Vector3(0, Math.sin(tip), Math.cos(tip));
@@ -70,16 +75,16 @@ export function mapShot(look: Look, room: Room): Shot {
   const inverse = base.clone().invert();
   const points: [THREE.Vector3, number][] = [];
   for (const w of WORLDS) {
-    if (w.parent) continue;
+    if (w.parent || !(far || isNear(w))) continue;
     const a = w.at * DEG2RAD;
-    points.push([new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(w.orbit), 6]);
+    points.push([new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(w.orbit), w.id === 'sun' ? (far ? 8.4 : 4) : far ? 6 : mapSize(w) + 1.6]);
   }
-  // Room for the near planets to go all the way round.
-  for (let i = 0; i < 12; i++) points.push([new THREE.Vector3(Math.cos((i / 6) * Math.PI), 0, Math.sin((i / 6) * Math.PI)).multiplyScalar(31), 3]);
+  // Room past Mars for the way out to the rest. The Sun is so big that half of it is enough.
+  if (!far) points.push([new THREE.Vector3(39, 0, 0), 0.5]);
   for (const [p] of points) p.applyQuaternion(inverse);
   const tanX = (TAN * room.width) / room.height, tanY = (TAN * room.clearHeight) / room.height;
   const middle = new THREE.Vector3(...(tall ? [0, -45, 0] : [45, 0, 0]) as [number, number, number]);
-  let distance = 200;
+  let distance = far ? 200 : 80;
   for (let i = 0; i < 24; i++) {
     let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity, need = 0;
     for (const [p, pad] of points) {
@@ -99,9 +104,9 @@ export function mapShot(look: Look, room: Room): Shot {
 }
 
 export const clampLook = (look: Look, map: boolean) => {
-  look.pitch = map ? clamp(look.pitch, -24, 24) : clamp(look.pitch, -78, 78);
-  if (map) look.yaw = clamp(look.yaw, -50, 50);
-  look.zoom = map ? clamp(look.zoom, 0.35, 1.25) : clamp(look.zoom, 0.4, FARTHEST);
+  look.pitch = map ? clamp(look.pitch, -14, 14) : clamp(look.pitch, -78, 78);
+  if (map) look.yaw = clamp(look.yaw, -20, 20);
+  look.zoom = map ? clamp(look.zoom, 0.6, 1.2) : clamp(look.zoom, 0.4, FARTHEST);
 };
 
 /** Between two shots, `k` 0 to 1. */
@@ -129,6 +134,7 @@ export const eyeOf = (s: Shot, out = new THREE.Vector3()) => out.copy(v.set(0, 0
 
 /** Seconds for a flight: a hop to a moon is quick, a trip across the system takes its time. */
 export function flightSeconds(from: World | null, to: World | null): number {
+  if (!from && !to) return 2.6;
   if (!from || !to) return 3.4;
   const family = (w: World) => w.parent ?? w.id;
   return family(from) === family(to) ? 2.4 : 4.4;
@@ -136,13 +142,13 @@ export function flightSeconds(from: World | null, to: World | null): number {
 
 /**
  * The rocket in the camera's own frame. `flying` 0 parks it in the corner; 1 puts it in front, small
- * and pointing the way it goes. On a wide map it waits in the empty corner, off the worlds. Kept close to the camera so no world ever comes between.
+ * and pointing the way it goes. On a wide map it waits where there are no worlds: a corner, or below them on the near one. Kept close to the camera so no world ever comes between.
  */
-export function rocketSpot(room: Room, distance: number, flying: number, heading: number, map = 0): { position: THREE.Vector3; tilt: number; scale: number } {
+export function rocketSpot(room: Room, distance: number, flying: number, heading: number, map = 0, far = 1): { position: THREE.Vector3; tilt: number; scale: number } {
   const depth = distance * 0.3;
   const halfH = depth * TAN, halfW = (halfH * room.width) / room.height;
   const tall = isTall(room);
-  const parkX = tall ? 0.7 : lerp(0.72, -0.76, map), parkY = tall ? 0.36 : lerp(0.3, -0.62, map);
+  const parkX = tall ? 0.7 : lerp(0.72, lerp(0.2, -0.76, far), map), parkY = tall ? 0.36 : lerp(0.3, lerp(-0.7, -0.62, far), map);
   const x = lerp(parkX * halfW, 0, flying), y = lerp(parkY, -0.16, flying) * halfH;
   return {
     position: new THREE.Vector3(x, y, -depth),

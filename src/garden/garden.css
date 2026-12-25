@@ -15,6 +15,14 @@ button svg { width: 68%; height: 68%; display: block; }
 #words { pointer-events: auto; display: block; background: #fffdf6; padding: 9px 20px 10px; border-radius: 24px; text-align: center; text-wrap: balance; box-shadow: 0 3px 14px #0b123055; max-width: min(560px, calc(100vw - 32px)); }
 #words b { display: block; font-size: 1.3em; line-height: 1.1; }
 #words b:empty { display: none; }
+/* A year, drawn: this world (red) and Earth (blue) going round the Sun. */
+#words.year { display: grid; grid-template-columns: 72px auto; column-gap: 14px; place-items: center start; text-align: left; }
+#words.year b { align-self: end; }
+#words.year span { align-self: start; }
+#words i { grid-row: 1 / 3; width: 72px; height: 72px; margin-left: -4px; }
+#words i svg { width: 100%; height: 100%; }
+#words .orbit { fill: none; stroke: #26304f33; stroke-width: 1.5; }
+#words g { animation: year linear infinite; }
 #words.pop { animation: pop .35s ease-out; }
 #fly { position: relative; pointer-events: auto; width: 92px; height: 92px; border-radius: 50%; box-shadow: 0 5px 0 #d6cfb8, 0 8px 22px #0b123066; transition: transform .12s; }
 #fly:active { transform: translateY(4px); }
@@ -44,6 +52,10 @@ body.named #names { visibility: visible; opacity: 1; }
 #names .morning svg { filter: brightness(.55) saturate(.7); }
 #names .seen .morning svg { filter: drop-shadow(0 0 6px #ffb02e); }
 
+/* Out to the rest of the worlds. */
+#names #more { left: auto; top: auto; right: max(14px, env(safe-area-inset-right)); bottom: var(--bottom); width: 92px; height: 92px; padding: 6px 0 0; flex-direction: column; justify-content: center; gap: 0; border-radius: 50%; background: #fffdf6; color: #26304f; text-shadow: none; box-shadow: 0 4px 0 #d6cfb8, 0 6px 16px #0b123055; }
+#more svg { width: 50px; height: 50px; }
+
 #homepin { position: fixed; left: 0; top: 0; width: 46px; height: 46px; margin: -62px 0 0 -23px; border-radius: 50%; box-shadow: 0 2px 10px #0b123088; will-change: transform; }
 #homepin::after { content: ''; position: absolute; top: 42px; border: 8px solid transparent; border-top-color: #fffdf6; }
 #haze { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
@@ -69,14 +81,14 @@ body.first #homepin { pointer-events: none; }
 #path .edge { stroke: #1b2a5c77; stroke-width: 14; stroke-dasharray: 0 23; animation: along 1.1s linear infinite; }
 #path path { fill: #fff; stroke: #1b2a5c77; stroke-width: 5; paint-order: stroke; }
 #ring { position: absolute; left: 0; top: 0; display: none; }
-#hint[data-at='moon'] #ring { display: block; }
+#hint[data-at='world'] #ring { display: block; }
 #ring::before, #ring::after { content: ''; position: absolute; width: calc(var(--r) * 2); height: calc(var(--r) * 2); left: calc(var(--r) * -1); top: calc(var(--r) * -1); border-radius: 50%; border: 6px solid #ffd24a; box-shadow: 0 0 22px #ffd24a, inset 0 0 14px #ffd24a88; }
 #ring::after { animation: next 1.3s ease-out infinite; }
 /* The fingertip is at the point. */
 #hand { position: absolute; left: -66px; top: -5px; width: 88px; height: 88px; transform-origin: 66px 5px; will-change: transform; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 4px 7px #0b1230aa); }
 #hand > div { transform-origin: 76% 6%; transition: transform .15s; }
 #hand.grab > div { transform: scale(.86); }
-#hint:is([data-at='start'], [data-at='button'], [data-at='moon']) #hand > div { animation: tap 1.1s ease-in-out infinite; }
+#hint:is([data-at='start'], [data-at='button'], [data-at='world']) #hand > div { animation: tap 1.1s ease-in-out infinite; }
 #hand svg { width: 100%; height: 100%; }
 
 #cover { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px; color: #fff; background: linear-gradient(#22336e, #e9895a 78%, #3f7a3c 78.2%); transition: opacity .6s; }
@@ -96,7 +108,11 @@ body.first #homepin { pointer-events: none; }
   #again { left: calc(50% + 130px); bottom: calc(50% - 38px); }
   #words b { display: inline; font-size: 1.1em; }
   #words b:not(:empty)::after { content: ' · '; }
+  #words.year b:not(:empty)::after { content: none; }
+  #words i { width: 56px; height: 56px; }
+  #words.year { grid-template-columns: 56px auto; }
 }
+@media (max-aspect-ratio: 1/1) { #names #more { right: auto; left: 16px; bottom: calc(var(--bottom) + 80px); } }
 @media (max-width: 480px) { #words { font-size: 19px; } #names { font-size: 13px; } }
 
 @keyframes pop { from { transform: scale(.85); opacity: 0; } }
@@ -104,5 +120,6 @@ body.first #homepin { pointer-events: none; }
 @keyframes breathe { to { transform: scale(1.14); } }
 @keyframes tap { 0%, 100% { transform: translate(7px, 12px) rotate(4deg); } 45%, 60% { transform: scale(.88); } }
 @keyframes along { to { stroke-dashoffset: -23; } }
+@keyframes year { to { transform: rotate(-360deg); } }
 @keyframes rise { from { transform: translateY(60px); } to { transform: translateY(-30px); } }
 @media (prefers-reduced-motion: reduce) { #words.pop, #fly.next svg, #fly.next::before, #play svg, #ring::after, #path *, #cover i { animation: none; } #fly.next::before { transform: scale(1.15); } }

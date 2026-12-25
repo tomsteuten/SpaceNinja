@@ -21,6 +21,14 @@ rest of this file. The two share only the service worker (`sw/`, `src/session/of
 
 - **Time only goes forward** (owner, after playing it): the Sun crosses the garden by itself, a drag
   only hurries it, and nothing may ever run it backwards. In space a drag moves the camera, never time.
+- **The first trip** (`trip.ts`; owner: a child did not know what to do): until it has been done once there
+  is one thing to do at each moment, glowing, and nothing else to choose. Pull the Sun down, fly up, tap the
+  Moon, land, pull the Sun up, fly home, pull the Sun up. The step is worked out afresh from where the child is,
+  never stored. Anything else touched only asks again; waiting is always safe. `localStorage` remembers it is
+  done. It can be played again from the start screen, which the arrow in the garden leads back to.
+- **Shown, not told** (`hint.ts`): a dotted path with an arrow for the Sun, and a hand that really pulls it, so
+  a child who only watches gets there too. The same in the garden, on Mars and on the Moon. The hand still
+  moves with reduced motion, because it is the instruction. Pulling the Sun down or up works as well as along.
 - `turning.ts` holds the one number everything follows (`turn`); the garden and Earth in space are the
   same moment seen from two places and must never disagree (`garden.test.ts` checks this).
 - `journey.ts` poses the climb as pure functions of `lift` (0 garden, 1 space). It ends exactly at the
@@ -29,7 +37,9 @@ rest of this file. The two share only the service worker (`sw/`, `src/session/of
   camera and flights, `maps/README.md` the map credits. `landings.ts` lists the worlds to land on, with
   their words; `mars.ts` and `moon.ts` are their ground scenes, on what `ground.ts` shares.
 - **The map is the middle of everything** (owner found the first navigation confusing). Tap a world or
-  its name to go; the one arrow, always top left, comes back, as does zooming right out. After a launch
+  its name to go; the one arrow, always top left, comes back, as does zooming right out. It starts close, with
+  the Sun and the four nearest planets drawn big; zooming out or the "More" planet shows the rest, and the arrow
+  comes back in. After a launch
   the view goes on to the map by itself. The one big button is always the rocket: up, land, or home.
   Do not add a second way to say any of these.
 - **The point is mornings**: land somewhere in the dark and see the Sun come up there. A little Sun by
@@ -44,13 +54,18 @@ rest of this file. The two share only the service worker (`sw/`, `src/session/of
 - Beside Earth the game now and then asks "Will it be day or night at your house next?" and Earth's turning
   gives the answer. Nothing to press, no score.
 - True: order, relative size, tilt, spin direction, which spins and orbits are faster. Squeezed:
-  distances, the giants' sizes, day and year lengths. On the map only Mercury to Mars go round.
+  distances, the giants' sizes, day lengths. **Planets stay still** (owner: too fast to tap). A world's year
+  is told on a visit, in birthdays, with a small picture of it and Earth going round at their true paces.
 - Haumea, Makemake and Eris have never been photographed close up; the game says their picture is a guess.
-- Voice: recordings play by themselves; tapping the words reads the rest with the device's voice.
+- Voice (`voice.ts`), for now: the device's own voice reads every line by itself, and none of the old
+  recordings play here, so a trip never has two voices. The real recordings come last. Browsers are silent
+  until a touch, so everything begins with a big play button, and the first line is said from inside that tap.
+  Lines are for listening: 16 words at most (`trip.test.ts`). Without a voice the pictures must be enough.
 - Keep both horizons clear: the Sun rises at one edge of the picture and sets at the other.
 - `npm run build:garden` makes one self-contained file, `dist-garden/index.html`.
 - In dev and playtest builds the console has `garden.hold(hour, lift, world, landHour)` to freeze a moment (`null`
-  for the map; `landHour` stands on the world at that hour there) and `garden.run(seconds)` to skip ahead.
+  for the map; `landHour` stands on the world at that hour there), which also ends the first trip, and
+  `garden.run(seconds)` to skip ahead.
 
 ## Commands
 
@@ -123,7 +138,7 @@ approves the final recording pass.
   at once). Guarded closes share `src/ui/panelGuard.ts` (nothing within 0.5 s of opening, nor
   from the opening press). X buttons and keyboard closes are immediate. An open toy makes the
   visit screen `inert`, so Tab stays inside the toy.
-- **Audio:** only bundled authored narration autoplays; SpeechSynthesis is a manual fallback; a
+- **Audio:** in the older game only bundled authored narration autoplays (the garden reads aloud, above); SpeechSynthesis is a manual fallback; a
   missing clip never silences another. Written words exist in every audio mode. Continuous
   sounds follow the visual value per frame and stop on reset, crash and background.
 - **Persistence:** visits and settings are separate facts; progress is only the worlds

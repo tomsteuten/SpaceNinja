@@ -29,7 +29,7 @@ export function stepAt({ place, day, sunrise }: Whereabouts): Step {
 
 export interface Guide {
   /** The one thing to touch: the Sun's path, the big button or the Moon. */
-  touch: 'sun' | 'button' | 'moon';
+  touch: 'sun' | 'button' | 'world';
   /** Read out one after the other. The last one asks, and what to touch then glows. */
   say: readonly string[];
   /** Asked again if nothing happens, or if something else is touched. */
@@ -39,7 +39,7 @@ export interface Guide {
 export const GUIDE: Record<Step, Guide> = {
   night: { touch: 'sun', say: ['Look, there is the Sun! Can you pull it down?'], again: 'Pull the Sun down!' },
   launch: { touch: 'button', say: ['Night time! Where did the Sun go?', 'Let’s fly up and see! Press the rocket.'], again: 'Press the rocket!' },
-  moon: { touch: 'moon', say: ['There is your house, in the dark. The Sun is shining on the other side!', 'Let’s go to the Moon. Tap the Moon!'], again: 'Tap the Moon!' },
+  moon: { touch: 'world', say: ['There is your house, in the dark. The Sun is shining on the other side!', 'Let’s go to the Moon. Tap the Moon!'], again: 'Tap the Moon!' },
   land: { touch: 'button', say: ['Here is the Moon! Press the astronaut to land.'], again: 'Press the astronaut!' },
   morning: { touch: 'sun', say: ['It is dark on the Moon too. Can you pull the Sun up?'], again: 'Pull the Sun up!' },
   leave: { touch: 'button', say: ['Good morning, Moon! There is no air here, so the sky stays black.', 'Let’s go home. Press the rocket!'], again: 'Press the rocket!' },

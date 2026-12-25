@@ -20,6 +20,7 @@ import housePicture from '../pictures/house.svg?raw';
 import speakerPicture from '../pictures/speaker.svg?raw';
 import astronautPicture from '../pictures/astronaut.svg?raw';
 import sunPicture from '../pictures/sun.svg?raw';
+import planetPicture from '../pictures/planet.svg?raw';
 import { deviceHome } from './homes';
 import { createGarden } from './garden';
 import { createSky, EARTH_CENTRE, loadMaps } from './sky';
@@ -31,10 +32,10 @@ import { frameFor, pose, type Arrival } from './journey';
 import { EARTH_R, hourAngle, isDay, spaceToGarden, sunDirection, turnAt } from './turning';
 import { registerOffline } from '../session/offline';
 import { createSystem, mapUrl } from '../space/system';
-import { between, clampLook, eyeOf, FARTHEST, FIRST, firstView, flightSeconds, FOV, isTall, MAP_LOOK, mapShot, rocketSpot, worldShot, type Look, type Room, type Shot } from '../space/view';
+import { between, clampLook, eyeOf, FARTHEST, FIRST, firstView, flightSeconds, FOV, isTall, MAP_IN, MAP_LOOK, MAP_OUT, mapShot, rocketSpot, worldShot, type Look, type Room, type Shot } from '../space/view';
 import type { Ground } from '../space/ground';
 import { LANDINGS } from '../space/landings';
-import { called, EARTH_DAY, planetOf, WORLDS, worldOf, type World } from '../space/worlds';
+import { called, EARTH_DAY, isNear, planetOf, WORLDS, worldOf, yearLine, type World } from '../space/worlds';
 
 const { smoothstep, lerp, clamp } = THREE.MathUtils;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -46,8 +47,8 @@ again.innerHTML = `${rocketPicture}<svg viewBox="0 0 32 32" fill="none" stroke="
 back.innerHTML = '<svg viewBox="0 0 32 32" fill="none" stroke="#2d5fd0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M27 16H6M15 6 5 16l10 10"/></svg>';
 
 const UP_SECONDS = 8, DOWN_SECONDS = 6.5, IGNITION = 0.9;
-/** The garden's day when nobody touches it, and the map's year, in seconds. */
-const GARDEN_DAY = 100, MAP_YEAR = 12;
+/** The garden's day when nobody touches it, in seconds. */
+const GARDEN_DAY = 100;
 /** A landing or take-off, in seconds, and how much of it is spent in space before the ground. */
 const DIVE_SECONDS = 6, AIR = 0.4;
 /** The hand's show, in seconds, and how far it pulls the Sun each time, in hours. Before dawn there is no Sun to see it move. */
@@ -63,6 +64,16 @@ const BEFORE_DAWN = 5.1;
 const MORNINGS = 'spaceninja:mornings';
 function loadMornings(): Set<string> {
   try { return new Set(JSON.parse(localStorage.getItem(MORNINGS) ?? '[]') as string[]); } catch { return new Set(); }
+}
+
+/**
+ * A world's year beside ours: Earth goes round the Sun, and the world goes round at its own true pace,
+ * anticlockwise as seen from the north. Far worlds hardly move, which is the point.
+ */
+function yearWheel(w: World): string {
+  const ours = 6, inner = w.year < 365, earth = w.id === 'earth' ? 25 : inner ? 27 : 16, own = inner ? 16 : 27;
+  const go = (r: number, seconds: number, dot: string) => `<circle r="${r}" class="orbit"/><g style="animation-duration:${seconds.toFixed(2)}s"><circle cx="${r}" ${dot}/></g>`;
+  return `<svg viewBox="-34 -34 68 68"><circle r="8" fill="#ffb02e"/>${go(earth, ours, 'r="5" fill="#2f86e8"')}${w.id === 'earth' ? '' : go(own, (ours * w.year) / 365.25, 'r="6" fill="#e0503c"')}</svg>`;
 }
 
 function start() {
@@ -98,7 +109,6 @@ function start() {
   let travel = 0; // 0 garden, 1 space
   let heading: 0 | 1 = 0;
   let ignition = 0;
-  let year = 0;
   let shown = 0; // the rest of the solar system fades in once Earth is a ball
   let framing = frameFor(1);
   const size = new THREE.Vector2();
@@ -107,7 +117,7 @@ function start() {
   let time = 0, idle = 0, visit = 0, moons = 0;
   let nights = 0, tried = false, looked = false, landTried = false;
   let tour = false; // after a launch the view pulls back to the map by itself
-  let mapVisits = 0;
+  let mapVisits = 0, asked = false; // whether the second thing to say on this visit has been said
   let landTurn = 0, dive = 0, diving: 0 | 1 = 0; // 1 is standing on the world in `focus`
   let news = ''; // something to say on the next look at the map
   let dawn: { turn: number; look: Look; k: number } | null = null; // Earth turning to morning before the trip down
@@ -132,6 +142,8 @@ function start() {
   /* --- Where we are in space ------------------------------------------------------------------- */
   // `focus` null is the map. A flight goes from the shot left behind to the live view of the target.
   let focus: World | null = worldOf('earth');
+  let far = false; // the map of every world, not only the near ones
+  let farness = 0; // the same, eased, for the rocket's place on it
   let look: Look = { ...FIRST }, arrival: Look = { ...FIRST };
   interface Flight { from: World | null; shot: Shot; k: number; seconds: number; map: number; heading: number }
   let flight: Flight | null = null;
@@ -142,7 +154,7 @@ function start() {
 
   /** Earth is met on the side the garden is on, half in day and half in night. */
   const firstLook = (w: World): Look => (w.id === 'earth' ? { yaw: hourAngle(turn) >= 0 ? 72 : -72, pitch: 20 * side, zoom: 1 } : firstView(system.bodies.get(w.id)!, w.parent ? system.bodies.get(w.parent) : undefined, room));
-  const target = (): Shot => (focus ? worldShot(system.bodies.get(focus.id)!, look, room) : mapShot(look, mapRoom));
+  const target = (): Shot => (focus ? worldShot(system.bodies.get(focus.id)!, look, room) : mapShot(look, mapRoom, far));
   const shot = (): Shot => (flight ? between(flight.shot, target(), flight.k) : target());
   const mapness = () => {
     const to = focus ? 0 : 1;
@@ -152,7 +164,7 @@ function start() {
   const flying = () => (flight ? Math.sin(Math.PI * clamp(flight.k * 1.04 - 0.02, 0, 1)) ** 0.6 : 0);
 
   /* --- Words and buttons ------------------------------------------------------------------------ */
-  const title = words.querySelector('b')!, body = words.querySelector('span')!;
+  const title = words.querySelector('b')!, body = words.querySelector('span')!, wheel = words.querySelector('i')!;
   let queue: string[] = [], told = 0;
   /** Say a line, then the others after it. The name is only read when it is new. */
   const show = (text: string, name = '', ...next: string[]) => {
@@ -161,6 +173,9 @@ function start() {
     const fresh = name && name !== title.textContent;
     title.textContent = name;
     body.textContent = text;
+    wheel.hidden = !focus?.orbit || !!focus.parent || text !== yearLine(focus);
+    words.classList.toggle('year', !wheel.hidden);
+    if (!wheel.hidden) wheel.innerHTML = yearWheel(focus!);
     told = time;
     quiet = 0;
     words.classList.remove('pop');
@@ -178,6 +193,8 @@ function start() {
     if (body.textContent === line) repeat(); else show(line, title.textContent!);
   };
   const landingsBy = (w: World) => WORLDS.filter((o) => o.land && (o === w || o.parent === w.id));
+  /** Where to land next: the first morning not yet seen. */
+  const suggested = () => WORLDS.find((w) => w.land && !mornings.has(w.id));
   const waiting = (w: World) => landingsBy(w).some((o) => !mornings.has(o.id));
   const labels = WORLDS.map((w) => {
     const button = names.appendChild(document.createElement('button'));
@@ -189,6 +206,13 @@ function start() {
     button.addEventListener('click', () => goTo(w));
     return { button, world: w, body: system.bodies.get(w.id)!, wide: 0, over: !w.parent && w.at > 0 || w.id === 'sun' };
   });
+  // The way out to the rest, on the map of the near ones.
+  const more = names.appendChild(document.createElement('button'));
+  more.id = 'more';
+  more.type = 'button';
+  more.innerHTML = `${planetPicture}<span>More</span>`;
+  more.setAttribute('aria-label', 'More worlds');
+  more.addEventListener('click', () => goTo(null, false, true));
   /** Everything on the screen that depends on where we are. */
   const dress = () => {
     const garden = travel === 0 && heading === 0, space = free(), ground = landed();
@@ -198,14 +222,15 @@ function start() {
     set('waiting', !started);
     set('first', trip);
     set('go', trip ? !!step && GUIDE[step].touch === 'button' : garden || ground || landing);
-    set('canback', !trip && started && (garden || space && !!focus));
+    set('canback', !trip && started && (garden || space && (!!focus || far)));
     set('named', still && !ground && (!trip || step === 'moon'));
     fly.innerHTML = landing ? (focus!.id === 'earth' ? housePicture : astronautPicture) : rocketPicture;
     fly.setAttribute('aria-label', !landing ? 'Fly up to space' : focus!.id === 'earth' ? 'Fly home to the garden' : `Land on ${called(focus!)}`);
     for (const { button, world } of labels) {
       button.classList.toggle('seen', !waiting(world));
-      button.hidden = focus ? world.parent !== focus.id : !!world.parent;
+      button.hidden = focus ? world.parent !== focus.id : !!world.parent || !(far || isNear(world));
     }
+    more.hidden = !!focus || far;
   };
   const nudge = (yes: boolean) => fly.classList.toggle('next', yes);
 
@@ -290,16 +315,18 @@ function start() {
     if (calm.matches) cut(() => { if (heading === to) { ignition = 0; travel = to; arrived(); } });
   };
 
-  const goTo = (to: World | null, itself = false) => {
+  /** To a world, or to the map: the near one unless `out`. */
+  const goTo = (to: World | null, itself = false, out = false) => {
     if (!free() || landed()) return;
     sound.wake();
     if (trip && !itself && !(step === 'moon' && to?.id === 'moon')) { remind(); return; }
     tour = false;
     nudge(false);
-    if (to === focus) { if (!flight) welcome(); return; }
+    if (to === focus && (to || out === far)) { if (!flight) welcome(); return; }
     const from = focus, before = shot(), map = mapness();
     looks.yaw = looks.pitch = 0;
     focus = to;
+    if (!to) far = out;
     look = to ? firstLook(to) : { ...MAP_LOOK };
     arrival = { ...look };
     // Which way the rocket's nose points: the way the target lies on the screen now.
@@ -307,7 +334,7 @@ function start() {
     flight = { from, shot: before, k: 0, seconds: flightSeconds(from, to), map, heading: Math.hypot(way.x, way.y) > 1 ? clamp(Math.atan2(-way.x, way.y), -1.9, 1.9) : 0 };
     if (to) { if (to.parent) system.sharpen(to.parent); system.sharpen(to.id); system.face(to.id, look.yaw, flight.seconds + 2); }
     visit = 0;
-    show(to ? `Off to ${called(to)}!` : 'Look at all the worlds!');
+    show(to ? `Off to ${called(to)}!` : out ? 'Look at all the worlds!' : 'Back to the map!');
     dress();
     if (calm.matches) { const f = flight; cut(() => { if (flight === f) land(); }); }
   };
@@ -318,19 +345,20 @@ function start() {
     welcome();
   };
   const welcome = () => {
-    visit = 0; idle = 0;
+    visit = 0; idle = 0; asked = false;
     if (trip) return; // the trip has its own words
     if (!focus) {
       mapVisits++;
-      const next = WORLDS.find((w) => w.land && !mornings.has(w.id));
+      const next = suggested();
       if (news) show(news);
+      else if (far) show('So many worlds! Tap one to fly there.');
       else if (mapVisits === 1) show('You can tap any world to fly there!');
-      else if (next && mapVisits % 2 === 0) show(next.parent ? `See the little Sun by ${planetOf(next).name}? Go there to land on ${called(next)}!` : `See the little Sun by ${next.name}? You can land there!`);
-      else show('Every world goes round the Sun. Once round is one year.');
+      else if (next) show(next.parent ? `See the little Sun by ${planetOf(next).name}? Go there to land on ${called(next)}!` : `See the little Sun by ${next.name}? You can land there!`);
+      else show('Where shall we go next?');
       news = '';
       return;
     }
-    show(focus.painted ? `${focus.fact} This picture is a guess!` : focus.fact, focus.name);
+    show(focus.fact, focus.name, ...(focus.painted ? ['Nobody has a photo of it yet, so this picture is a guess!'] : []), ...(focus.parent || !focus.orbit ? [] : [yearLine(focus)]));
     nudge(!!focus.land || (focus.id === 'earth' && !waiting(focus)));
   };
 
@@ -394,7 +422,8 @@ function start() {
     if (!started || trip) return;
     if (landed()) dropTo(0);
     else if (travel === 0 && heading === 0) stop();
-    else if (focus) goTo(null);
+    else if (focus) goTo(null, false, !isNear(focus));
+    else if (far) goTo(null);
   };
 
   const press = () => {
@@ -439,7 +468,7 @@ function start() {
         nudge(true);
       } else if (day) { sawMorning('earth'); show('Good morning! The Sun did not move. Earth turned back to it.'); nudge(true); }
       else { show('Night time! Where did the Sun go? Fly up and see!'); nudge(true); }
-    } else if (!trip && travel === 1 && heading === 1 && focus?.id === 'earth' && !flight && !dawn && visit > 9) {
+    } else if (!trip && travel === 1 && heading === 1 && focus?.id === 'earth' && !flight && !dawn && asked && visit > 9) {
       nights++;
       if (nights < 5) sound.chime(day);
       show(day ? 'Good morning, house! Earth has turned you back to the Sun.' : 'Night time at your house. The Sun is still shining on the other side.', 'Earth');
@@ -471,7 +500,9 @@ function start() {
     if (!free() || landed() || flight) return;
     idle = 0;
     // Zooming right out of a world is another way back to the map.
-    if (!trip && focus && look.zoom * factor > FARTHEST) { grip.clear(); goTo(null); return; }
+    if (!trip && focus && look.zoom * factor > FARTHEST) { grip.clear(); goBack(); return; }
+    // On the map it goes out to every world, or in again.
+    if (!focus && (far ? look.zoom * factor < MAP_IN : look.zoom * factor > MAP_OUT)) { grip.clear(); goTo(null, false, !far); return; }
     look.zoom *= factor;
     clampLook(look, !focus);
   };
@@ -540,7 +571,7 @@ function start() {
   };
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
-  canvas.addEventListener('wheel', (e) => {
+  addEventListener('wheel', (e) => {
     e.preventDefault();
     zoomBy(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016));
   }, { passive: false });
@@ -573,9 +604,11 @@ function start() {
     if (trip) return step && !queue.length ? GUIDE[step].touch : null;
     if (opened) return queue.length ? null : 'button';
     if (underSky()) return idle > ((travel ? landTried : tried) ? 20 : travel ? 5 : 3) ? 'sun' : null;
-    return focus && !looked && idle > 7 ? 'look' : null;
+    // On the map, after a wait, the next place to land.
+    if (!focus) return !far && idle > 8 && suggested() ? 'world' : null;
+    return !looked && idle > 10 ? 'look' : null;
   };
-  let moonSpot = { x: 0, y: 0, r: 0 };
+  let worldSpot = { x: 0, y: 0, r: 0 };
   const updateHint = () => {
     const at = pointing(), held = grip.size > 0;
     if (trip) nudge(at === 'button');
@@ -584,7 +617,7 @@ function start() {
       // Down to where it sets, or up from where it will rise.
       const from = day ? now : base + (h > 0 ? Math.PI * 2 : 0) + turnAt(6), to = day ? base + turnAt(18) : from + turnAt(9.6) - turnAt(6);
       hint.point({ at, held, day, path: Array.from({ length: 25 }, (_, i) => sunSpot(lerp(from, to, i / 24))) });
-    } else if (at === 'moon') hint.point({ at, held, ...moonSpot });
+    } else if (at === 'world') hint.point({ at, held, ...worldSpot });
     else if (at === 'look') hint.point({ at, held, x: innerWidth / 2, y: innerHeight / 2 - room.raise, wide: innerWidth * 0.28 });
     else if (at) {
       const box = (at === 'start' ? $('play') : fly).getBoundingClientRect();
@@ -602,7 +635,8 @@ function start() {
       spot.copy(p).project(camera);
       return { x: ((spot.x + 1) / 2) * innerWidth, y: ((1 - spot.y) / 2) * innerHeight, depth };
     };
-    if (trip) { const { body: b } = labels.find((l) => l.world.id === 'moon')!, at = place(b.position); moonSpot = { x: at.x, y: at.y, r: (b.radius / at.depth) * pixels }; }
+    const pick = trip ? worldOf('moon') : !focus && suggested();
+    if (pick) { const b = system.bodies.get(planetOf(pick).id === focus?.id ? pick.id : planetOf(pick).id)!, at = place(b.position); worldSpot = { x: at.x, y: at.y, r: (b.radius / at.depth) * pixels }; }
     const parent = focus && { ...place(system.bodies.get(focus.id)!.position), r: system.bodies.get(focus.id)!.radius };
     const sunAt = place(system.bodies.get('sun')!.position), high = tall ? 17 : 15;
     // Names keep clear of each other and of every world in the picture.
@@ -621,8 +655,8 @@ function start() {
       if (!label.wide) label.wide = button.offsetWidth;
       const half = label.wide / 2;
       // Names keep to the outside of the map, and swap sides rather than sit on another name.
-      const spots = tall && !focus && world.id !== 'sun'
-        ? (x > sunAt.x ? [1, -1] : [-1, 1]).map((d) => ({ x: x + d * (r + half), y }))
+      const spots = !focus && !far && world.id === 'sun' ? [{ x: Math.max(x, half + 90), y: Math.max(y, 60) }] // on the Sun, which runs off the picture
+        : tall && !focus && far && world.id !== 'sun' ? (x > sunAt.x ? [1, -1] : [-1, 1]).map((d) => ({ x: x + d * (r + half), y }))
         : (label.over ? [-1, 1, -2] : [1, -1, 2]).map((d) => ({ x, y: y + Math.sign(d) * (r + high * (Math.abs(d) > 1 ? 2.2 : 1)) }));
       const boxes = spots.map((q) => ({ l: q.x - half, t: q.y - 9, r: q.x + half, b: q.y + 9 }));
       const best = Math.max(0, boxes.findIndex((box) => !taken.some((o) => hits(o, box))));
@@ -700,6 +734,7 @@ function start() {
       landTurnBy(spin * dt);
     }
     visit += dt;
+    farness = calm.matches || !flight ? Number(far) : lerp(farness, Number(far), smoothstep(flight.k, 0.2, 1));
     if (!trip && !calm.matches) moons += dt;
     shown = Math.min(1, shown + dt / 1.6);
     const turned = ((Math.PI * 2) / EARTH_DAY) * (trip ? 0.5 : 1) * dt * smoothstep(shown, 0, 1);
@@ -708,7 +743,6 @@ function start() {
       flight.k = Math.min(1, flight.k + dt / flight.seconds);
       if (flight.k >= 1) land();
     }
-    if (!focus && !flight) year += dt / MAP_YEAR;
     if (!grip.size && !dive) {
       look.yaw += looks.yaw * dt; look.pitch += looks.pitch * dt;
       clampLook(look, !focus);
@@ -722,9 +756,10 @@ function start() {
       }
       return;
     }
-    if (focus?.land && !flight && dive === 0 && !diving && visit > 8 && visit - dt <= 8 && !mornings.has(focus.id)) show(`Shall we land on ${called(focus)} and see the Sun come up?`, focus.name);
+    if (focus?.land && !flight && dive === 0 && !diving && visit > 8 && !asked && !queue.length && !sound.talking && time - told > 5 && !mornings.has(focus.id)) { asked = true; show(`Shall we land on ${called(focus)} and see the Sun come up?`, focus.name); }
     if (tour && focus && !flight && visit > 7 && idle > 4 && !sound.talking) goTo(null);
-    if (focus?.id === 'earth' && !tour && !flight && visit > 6 && visit - dt <= 6) {
+    if (focus?.id === 'earth' && !tour && !flight && visit > 6 && !asked && !queue.length && !sound.talking && time - told > 5) {
+      asked = true;
       // Come back for the Moon, or here to see Earth turn?
       const moon = landingsBy(focus).find((w) => !mornings.has(w.id));
       if (moon) show(`See the little Sun by ${called(moon)}? You can land there!`, 'Earth');
@@ -732,7 +767,7 @@ function start() {
     }
     // Now and then a question, which `crossed` answers a few seconds later: by turns night and day.
     const ahead = THREE.MathUtils.euclideanModulo(Math.PI / 2 - turn, Math.PI), lead = (Math.PI * 2 * 5) / EARTH_DAY;
-    if (focus?.id === 'earth' && !flight && visit > 9 && nights % 3 === 1 && ahead <= lead && ahead + turned > lead) show('Earth is still turning. Will it be day or night at your house next?', 'Earth');
+    if (focus?.id === 'earth' && !flight && asked && visit > 9 && nights % 3 === 1 && ahead <= lead && ahead + turned > lead) show('Earth is still turning. Will it be day or night at your house next?', 'Earth');
   };
 
   const lens = (fov: number, near: number, far: number, raise: number) => {
@@ -814,14 +849,14 @@ function start() {
     } else {
       const s = dive > 0 ? falling() : shot(), map = mapness(), go = dive > 0 ? smoothstep(dive, 0, AIR * 0.6) : flying();
       seeSystem(s);
-      system.update({ camera, turn, year, map, shown, time: still ? 0 : time, moons, dt: still ? 0 : dt, ratio, size, focus: focus?.id ?? null, leaving: flight && flight.k < 0.75 ? flight.from?.id ?? null : null });
+      system.update({ camera, turn, map, few: !focus && !far && !flight, shown, time: still ? 0 : time, moons, dt: still ? 0 : dt, ratio, size, focus: focus?.id ?? null, leaving: flight && flight.k < 0.75 ? flight.from?.id ?? null : null });
       renderer.render(system.scene, camera);
       updateNames();
 
       // The same view again from the garden's side, for the rocket and the little house on Earth.
       // Always between us and the world, however close that is.
       const gap = focus && !flight ? s.distance - system.bodies.get(focus.id)!.radius : Infinity;
-      const spotted = rocketSpot(room, Math.min(s.distance, gap / 0.45), go, flight?.heading ?? 0, map);
+      const spotted = rocketSpot(room, Math.min(s.distance, gap / 0.45), go, flight?.heading ?? 0, map, farness);
       camera.position.copy(carried(camera.position));
       camera.quaternion.premultiply(carry);
       camera.updateMatrixWorld();
@@ -851,7 +886,6 @@ function start() {
     if (slow > 50 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); slow = 0; resize(); }
   };
 
-  system.settle(year);
   stop();
   ready.then(() => {
     draw();
@@ -870,6 +904,7 @@ function start() {
         renderer.setAnimationLoop(null);
         started = true; trip = false; step = null; gate.hidden = true; moons = MOON_WAITS;
         turn = turnAt(hour); travel = lift; heading = lift > 0 ? 1 : 0; spin = 0; time = 2; shown = 1; flight = null;
+        far = false;
         focus = world === null ? null : worldOf(world ?? 'earth');
         look = focus ? firstLook(focus) : { ...MAP_LOOK };
         if (focus) { system.sharpen(focus.id); system.face(focus.id, look.yaw, 0); }
@@ -886,7 +921,7 @@ function start() {
         for (let t = 0; t < seconds; t += 1 / 30) advance(1 / 30);
         draw(Math.min(seconds, 4)); // sizes ease in as they are drawn
       },
-      state: () => ({ started, trip, step, turn, travel, heading, day: isDay(turn), focus: focus?.id ?? null, flying: !!flight, dive, landTurn, mornings: [...mornings], year, look: { ...look }, words: body.textContent, name: title.textContent }),
+      state: () => ({ started, trip, step, turn, travel, heading, day: isDay(turn), focus: focus?.id ?? null, flying: !!flight, dive, landTurn, mornings: [...mornings], far, look: { ...look }, words: body.textContent, name: title.textContent }),
       /** Where a world is on the screen, for a test's finger. */
       find(id: string) {
         seeSystem(shot());

@@ -7,7 +7,7 @@ import handPicture from '../pictures/hand.svg?raw';
 type Point = { x: number; y: number };
 export type Pointing = { held: boolean } & (
   | { at: 'sun'; /** From the Sun, or from where it will rise. */ path: Point[]; day: boolean }
-  | ({ at: 'start' | 'button' | 'moon'; r: number } & Point)
+  | ({ at: 'start' | 'button' | 'world'; r: number } & Point)
   | ({ at: 'look'; wide: number } & Point));
 
 export interface Show { every: number; from: number; to: number; day: number; dark: number }
@@ -72,7 +72,7 @@ export function createHint(show: Show): Hint {
         return;
       }
       put(hand, what.x + what.r * 0.5, what.y + what.r * 0.5);
-      if (what.at === 'moon') {
+      if (what.at === 'world') {
         put(ring, what.x, what.y);
         ring.style.setProperty('--r', `${Math.max(30, what.r + 14).toFixed(1)}px`);
       }

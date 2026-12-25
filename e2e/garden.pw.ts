@@ -77,7 +77,7 @@ test('the first trip asks for one thing at a time, out loud, and nothing else wo
   await fly.click();
 
   await asks(page, 'moon');
-  await pointsAt(page, 'moon');
+  await pointsAt(page, 'world');
   await expect(fly).toBeHidden();
   const earth = await page.evaluate(() => (window as any).garden.find('earth'));
   await page.mouse.click(earth[0], earth[1]);
@@ -149,9 +149,30 @@ test('night falls, the rocket climbs, worlds are visited and the garden is still
   await run(page, 20);
   await settled(page, { focus: null, flying: false });
   await expect(back).toBeHidden();
+  // It starts close in, with the planets big and still, so a small finger can choose.
+  const find = (id: string): Promise<[number, number]> => page.evaluate((w) => (window as any).garden.find(w), id);
+  const more = page.getByRole('button', { name: 'More worlds' });
+  await expect(world('Saturn')).toBeHidden();
+  const mercury = await find('mercury');
+  await run(page, 5);
+  expect(await find('mercury')).toEqual(mercury);
+  // Zooming out shows the rest, and so does the one button; the arrow comes back in.
+  for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 200);
+  await run(page, 4);
+  await settled(page, { focus: null, far: true, flying: false });
+  await expect(more).toBeHidden();
+  await back.click();
+  await run(page, 4);
+  await settled(page, { focus: null, far: false, flying: false });
+  await more.click();
+  await run(page, 4);
+  await settled(page, { focus: null, far: true, flying: false });
   await world('Saturn').click();
   await run(page, 6);
   await settled(page, { focus: 'saturn', flying: false, name: 'Saturn' });
+  await run(page, 8); // the second thing to know is its year, with a little picture of it
+  await expect(page.locator('#words')).toContainText('about 29 years');
+  await expect(page.locator('#words i')).toBeVisible();
   await world('Titan').click();
   await run(page, 4);
   await settled(page, { focus: 'titan', flying: false });
@@ -173,6 +194,12 @@ test('night falls, the rocket climbs, worlds are visited and the garden is still
   for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 200);
   await run(page, 4);
   await settled(page, { focus: null, flying: false });
+
+  // Jupiter is one of the far worlds, so that is the map it comes back to.
+  await settled(page, { far: true });
+  await back.click();
+  await run(page, 4);
+  await settled(page, { far: false, flying: false });
 
   // Land on Mars in the dark, bring the morning, and see it remembered on the map.
   await world('Mars').click();

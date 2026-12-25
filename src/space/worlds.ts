@@ -14,7 +14,7 @@ export interface World {
   size: number;
   /** Planets: squeezed distance from the Sun, in Earth radii. Moons: in radii of the parent. */
   orbit: number;
-  /** Where on its orbit it waits, in degrees. On the map the planets wait in a loose line. */
+  /** Where on its orbit it is, in degrees. Planets stay there, in a loose line, so they can be tapped; moons begin there. */
   at: number;
   /** Hours for one turn; negative spins the other way. Zero keeps one face to its parent. */
   day: number;
@@ -100,9 +100,15 @@ export const EARTH_DAY = 30;
 export const daySeconds = (hours: number) => EARTH_DAY * Math.sign(hours) * Math.pow(Math.abs(hours) / 24, 0.55);
 /** Seconds for a moon to go once round, by the same squeeze. */
 export const moonSeconds = (days: number) => EARTH_DAY * 1.6 * Math.sign(days) * Math.pow(Math.abs(days), 0.6);
-/**
- * Turns round the Sun in the two years the map plays over and over. Rounded to whole turns, so
- * everything is back in line at the end: Mercury 8, Venus 3, Earth 2, Mars 1. Jupiter would do a
- * sixth of a turn and the rest far less, so past Mars they wait.
- */
-export const turnsInTwoYears = (w: World) => (w.year ? Math.round(730.5 / w.year) : 0);
+/** The worlds on the first, close map: the Sun and its four nearest planets. The rest are a step further out. */
+export const isNear = (w: World) => planetOf(w).orbit <= worldOf('mars').orbit;
+
+/** How long a year is, said in birthdays. Only for worlds that go round the Sun. */
+export function yearLine(w: World): string {
+  const years = w.year / 365.25;
+  if (w.id === 'earth') return 'Once round the Sun is one year. Then it is your birthday again!';
+  if (years < 0.5) return `It races round the Sun! You would have ${{ 4: 'four' }[Math.floor(1 / years)] ?? Math.floor(1 / years)} birthdays every year here.`;
+  if (years < 1) return 'Its year is shorter than ours. Your birthday would come sooner here!';
+  if (years < 2) return 'You would wait almost two years for your birthday here!';
+  return `You would wait about ${Math.round(years)} years for your birthday here!`;
+}
