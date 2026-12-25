@@ -68,9 +68,3 @@ export function sunDirection(turn: number, latDeg: number, sky: SkyWindow, lift:
   const q = new Quaternion().setFromUnitVectors(near, real);
   return near.applyQuaternion(new Quaternion().slerp(q, lift)).normalize();
 }
-
-/** Longitude of a point on Earth, in space's frame, measured eastward from the Sun's side. */
-export const longitudeOf = (p: Vector3) => Math.atan2(-p.z, p.x);
-
-/** Shortest signed way round from one angle to another. */
-export const angleBetween = (from: number, to: number) => hourAngle(to - from);

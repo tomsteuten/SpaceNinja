@@ -75,11 +75,11 @@ export function layoutFor(mode: Mode, w: number, h: number, lat: number): Layout
     Object.assign(l, { ring: a, ball: 0, earth: { x: l.sun.x - a, y: l.sun.y, r: tall ? 21 : short ? 20 : 34 } });
   } else {
     // How much there is round Earth's middle: the house standing on it, or the Moon on its way round.
-    const round = mode === 'turn' ? 1.13 : 1;
+    const round = mode !== 'turn' ? 1 : tall ? 1.2 : 1.13;
     let out: number;
     if (tall) {
-      // Down to the left of the Sun: a narrow screen has no room beside it.
-      for (out = w / 2; out > 40; out--) { l.earth.x = out + 12; l.earth.y = floor - out; if (Math.hypot(sun.x - l.earth.x, sun.y - l.earth.y) > out / round + sun.r + 12) break; }
+      // Down to the left of the Sun: a narrow screen has no room beside it. And below the window.
+      for (out = Math.min(w / 2, (floor - pane.y - pane.h - 10) / 2); out > 40; out--) { l.earth.x = out + 12; l.earth.y = floor - out; if (Math.hypot(sun.x - l.earth.x, sun.y - l.earth.y) > out / round + sun.r + 12) break; }
     } else {
       const left = pane.x + pane.w + 16, right = sun.x - sun.r - 14;
       out = Math.min((right - left) / (1 + 1 / round) , (h * (mode === 'turn' ? 0.33 : short ? 0.42 : 0.36)) * round);

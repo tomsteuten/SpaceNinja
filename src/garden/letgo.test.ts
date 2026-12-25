@@ -64,6 +64,8 @@ describe('letting go of the ground', () => {
       expect(l.earth.x - out, `${mode} ${w}`).toBeGreaterThan(-1);
       expect(l.earth.x + out).toBeLessThan(w + 1);
       expect(l.earth.y + out).toBeLessThan(h);
+      const p = l.pane, dx = Math.max(p.x - l.earth.x, 0, l.earth.x - p.x - p.w), dy = Math.max(p.y - l.earth.y, 0, l.earth.y - p.y - p.h);
+      expect(Math.hypot(dx, dy), `window ${mode} ${w}`).toBeGreaterThan(out);
       expect(Math.hypot(l.sun.x - l.earth.x, l.sun.y - l.earth.y)).toBeGreaterThan(l.sun.r + out);
     }
   });
