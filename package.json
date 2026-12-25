@@ -8,6 +8,7 @@
     "dev": "vite",
     "host": "vite --host",
     "build": "tsc --noEmit && vite build",
+    "build:garden": "node scripts/build-garden-page.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host",
     "test": "vitest run",

@@ -66,6 +66,8 @@ export default defineConfig({
   build: {
     target: 'es2020',
     sourcemap: true,
+    // Two pages: the original game, and the garden (`garden.html`) that is meant to replace it.
+    rolldownOptions: { input: ['index.html', 'garden.html'] },
     // One chunk is fine here: it is almost entirely three.js, which every frame needs.
     chunkSizeWarningLimit: 800,
   },

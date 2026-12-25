@@ -54,7 +54,9 @@ test('Sun: drag the rocket from the Sun to Earth and on to a star, and back', as
   const band = toy.locator('.sun-star__band');
   const back = toy.getByRole('button', { name: 'Back to the Sun' });
   const hand = toy.locator('.sun-star__hand');
-  const radius = async () => Number(await toy.getAttribute('data-sun-radius'));
+  // The toy writes down the Sun's size and place as it draws, a frame after opening or a drag, so let it draw first.
+  const drawn = () => page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
+  const radius = async () => { await drawn(); return Number(await toy.getAttribute('data-sun-radius')); };
   const shot = async (name: string) => {
     const out = process.env.FARAWAY_OUT;
     const view = page.viewportSize()!;
@@ -74,6 +76,7 @@ test('Sun: drag the rocket from the Sun to Earth and on to a star, and back', as
   const noOverlap = async () => {
     const root = (await toy.boundingBox())!;
     const bandTop = (await band.boundingBox())!.y - root.y;
+    await drawn();
     const sunY = Number(await toy.getAttribute('data-sun-y'));
     expect(sunY + (await radius())).toBeLessThanOrEqual(bandTop);
     const rocket = (await toy.locator('.sun-star__sky-rocket').boundingBox())!;
@@ -132,7 +135,8 @@ test('Sun: drag the rocket from the Sun to Earth and on to a star, and back', as
   await page.setViewportSize({ width: view.height, height: view.width });
   await expect(toy).toBeVisible();
   await expect(thumb).toHaveAttribute('aria-valuenow', '100');
-  await expect.poll(async () => { await noOverlap().catch(() => { throw new Error('layout'); }); return true; }).toBe(true);
+  // The layout follows the resize a moment later. `toPass` tries again after a failure; `expect.poll` gives up on a throw.
+  await expect(noOverlap).toPass({ timeout: 45000 });
   await page.setViewportSize(view);
 
   await back.click();

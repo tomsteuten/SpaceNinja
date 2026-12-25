@@ -12,6 +12,45 @@ first before spending money or creating accounts. Owner's machine: Windows, Powe
 `&&`; Git Bash is also available), `gh` CLI installed. Playwright uses software WebGL, so
 flights there take 1-2 minutes.
 
+## The restart: garden and solar system (`garden.html`, `src/garden/`, `src/space/`)
+
+The game is being rebuilt around its first goal, why the Sun rises and sets. A garden, a blast-off, then
+the whole solar system to fly round, on real NASA and USGS maps. It shares no code with the older game at
+`index.html`, whose rules fill the rest of this file. No toys.
+
+- **Time only goes forward** (owner, after playing it): the Sun crosses the garden by itself, a drag
+  only hurries it, and nothing may ever run it backwards. In space a drag moves the camera, never time.
+- `turning.ts` holds the one number everything follows (`turn`); the garden and Earth in space are the
+  same moment seen from two places and must never disagree (`garden.test.ts` checks this).
+- `journey.ts` poses the climb as pure functions of `lift` (0 garden, 1 space). It ends exactly at the
+  solar system's own view of Earth; `main.ts` then swaps scenes with nothing moving.
+- `src/space/worlds.ts` is the data (sizes, orbits, tilts, facts), `system.ts` the scene, `view.ts` the
+  camera and flights, `maps/README.md` the map credits. `landings.ts` lists the worlds to land on, with
+  their words; `mars.ts` and `moon.ts` are their ground scenes, on what `ground.ts` shares.
+- **The map is the middle of everything** (owner found the first navigation confusing). Tap a world or
+  its name to go; the one arrow, always top left, comes back, as does zooming right out. After a launch
+  the view goes on to the map by itself. The one big button is always the rocket: up, land, or home.
+  Do not add a second way to say any of these.
+- **The point is mornings**: land somewhere in the dark and see the Sun come up there. A little Sun by
+  the name on the map is dim until that morning has been seen, then lit (kept in `localStorage`).
+  Going home always arrives just before dawn. Mars and the Moon so far; a new landing needs `land: true`
+  in `worlds.ts`, an entry in `landings.ts`, its own ground scene, and only what is true of that sky.
+- Moons have no name on the map, so their planet carries the little Sun: the one by Earth is the Moon's,
+  and beside Earth it is by the Moon's own name. It is lit once every landing there has been seen.
+- The Moon has no air: black sky by day, no glow before sunrise, hard shadows, stars only in the dark.
+  Earth hangs still there and is lit from where the Sun is (`earthLight` in `moon.ts`). It is drawn a
+  little over twice as wide as the Sun, not the true nearly four times, or it would not fit.
+- Beside Earth the game now and then asks "Will it be day or night at your house next?" and Earth's turning
+  gives the answer. Nothing to press, no score.
+- True: order, relative size, tilt, spin direction, which spins and orbits are faster. Squeezed:
+  distances, the giants' sizes, day and year lengths. On the map only Mercury to Mars go round.
+- Haumea, Makemake and Eris have never been photographed close up; the game says their picture is a guess.
+- Voice: recordings play by themselves; tapping the words reads the rest with the device's voice.
+- Keep both horizons clear: the Sun rises at one edge of the picture and sets at the other.
+- `npm run build:garden` makes one self-contained file, `dist-garden/index.html`.
+- In dev and playtest builds the console has `garden.hold(hour, lift, world, landHour)` to freeze a moment (`null`
+  for the map; `landHour` stands on the world at that hour there) and `garden.run(seconds)` to skip ahead.
+
 ## Commands
 
 ```bash

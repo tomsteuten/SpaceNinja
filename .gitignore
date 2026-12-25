@@ -15,3 +15,4 @@ playwright-report/
 # Secrets and scratch voice samples (never committed)
 .env
 design/voice-samples-2026-09-25/
+dist-garden/

@@ -1,0 +1,75 @@
+@import '@fontsource/andika/700.css';
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0b1230; font: 700 20px/1.25 Andika, 'Trebuchet MS', sans-serif; color: #26304f; }
+body { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; --edge: max(14px, env(safe-area-inset-left)); --top: max(14px, env(safe-area-inset-top)); --bottom: max(14px, env(safe-area-inset-bottom)); }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#view:active { cursor: grabbing; }
+[hidden] { display: none !important; }
+
+button { appearance: none; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center; background: #fffdf6; font: inherit; color: inherit; }
+button:focus-visible { outline: 5px solid #2d7ff0; outline-offset: 3px; }
+button svg { width: 68%; height: 68%; display: block; }
+
+#foot { position: fixed; left: 0; right: 0; bottom: var(--bottom); display: grid; justify-items: center; gap: 12px; pointer-events: none; }
+#words { pointer-events: auto; display: block; background: #fffdf6; padding: 9px 20px 10px; border-radius: 24px; text-align: center; text-wrap: balance; box-shadow: 0 3px 14px #0b123055; max-width: min(560px, calc(100vw - 32px)); }
+#words b { display: block; font-size: 1.3em; line-height: 1.1; }
+#words b:empty { display: none; }
+#words.pop { animation: pop .35s ease-out; }
+#fly { position: relative; pointer-events: auto; width: 92px; height: 92px; border-radius: 50%; box-shadow: 0 5px 0 #d6cfb8, 0 8px 22px #0b123066; transition: transform .12s; }
+#fly:active { transform: translateY(4px); }
+#fly.next::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 7px solid #ffd24a; animation: next 1.3s ease-out infinite; }
+
+/* One way back, always here. */
+#back, #sound { position: fixed; top: var(--top); border-radius: 50%; box-shadow: 0 4px 0 #d6cfb8, 0 6px 16px #0b123055; }
+#back { left: var(--edge); width: 76px; height: 76px; }
+#back:active { transform: translateY(3px); }
+#sound { right: max(14px, env(safe-area-inset-right)); width: 56px; height: 56px; }
+#sound[aria-pressed='false'] svg { opacity: .3; filter: grayscale(1); }
+#sound[aria-pressed='false']::after { content: ''; position: absolute; width: 5px; height: 42px; border-radius: 3px; background: #e0503c; transform: rotate(45deg); }
+
+/* The big round button is always the rocket's next trip: up from the ground, or down to it. */
+body:not(.trip) #fly { display: none; }
+#back { visibility: hidden; opacity: 0; transition: opacity .4s; }
+body.canback #back { visibility: visible; opacity: 1; }
+
+/* Names of the worlds in the picture. Tapping a name is the same as tapping its world. */
+#names { position: fixed; inset: 0; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .5s; color: #fff; font-size: 15px; }
+body.named #names { visibility: visible; opacity: 1; }
+#names button { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 7px 5px; background: none; color: #fff; text-shadow: 0 1px 4px #000, 0 0 2px #000; white-space: nowrap; }
+#names svg { width: 22px; height: 22px; }
+/* A little Sun: you can land here. Dim until its morning has been seen. */
+#names .morning { display: contents; }
+#names .morning svg { filter: brightness(.55) saturate(.7); }
+#names .seen .morning svg { filter: drop-shadow(0 0 6px #ffb02e); }
+
+#homepin { position: fixed; left: 0; top: 0; width: 46px; height: 46px; margin: -62px 0 0 -23px; border-radius: 50%; box-shadow: 0 2px 10px #0b123088; will-change: transform; }
+#homepin::after { content: ''; position: absolute; top: 42px; border: 8px solid transparent; border-top-color: #fffdf6; }
+#haze { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
+
+#hand { position: fixed; left: -14px; top: -4px; width: 64px; height: 64px; pointer-events: none; visibility: hidden; filter: drop-shadow(0 3px 6px #0b123088); }
+#hand.on { visibility: visible; }
+#hand svg { width: 100%; height: 100%; }
+
+#cover { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px; color: #fff; background: linear-gradient(#22336e, #e9895a 78%, #3f7a3c 78.2%); transition: opacity .6s; }
+#cover.away { opacity: 0; pointer-events: none; }
+#cover.away.cut { opacity: 1; transition-duration: .3s; background: #0b1230; }
+#cover.cut i { display: none; }
+#cover i { width: 76px; height: 76px; border-radius: 50%; background: #ffe08a; box-shadow: 0 0 60px 22px #ffb45a99; animation: rise 1.6s ease-in-out infinite alternate; }
+
+@media (min-aspect-ratio: 1/1) { #words { position: fixed; left: 0; right: 0; width: fit-content; margin: 0 auto; top: var(--top); max-width: min(500px, calc(100vw - 200px)); } }
+@media (max-height: 480px) {
+  body { font-size: 17px; --bottom: max(6px, env(safe-area-inset-bottom)); --top: max(10px, env(safe-area-inset-top)); }
+  #foot { justify-items: end; padding: 0 max(16px, env(safe-area-inset-right)); }
+  #back { width: 64px; height: 64px; }
+  #names { font-size: 13px; }
+  #fly { width: 76px; height: 76px; }
+  #words b { display: inline; font-size: 1.1em; }
+  #words b:not(:empty)::after { content: ' · '; }
+}
+@media (max-width: 480px) { #words { font-size: 19px; } #names { font-size: 13px; } }
+
+@keyframes pop { from { transform: scale(.85); opacity: 0; } }
+@keyframes next { from { transform: scale(1); } to { transform: scale(1.45); opacity: 0; } }
+@keyframes rise { from { transform: translateY(60px); } to { transform: translateY(-30px); } }
+@media (prefers-reduced-motion: reduce) { #words.pop, #fly.next::before, #cover i { animation: none; } #fly.next::before { transform: scale(1.15); } }
