@@ -160,13 +160,13 @@ export function flightSeconds(from: World | null, to: World | null): number {
 
 /**
  * The rocket in the camera's own frame. `flying` 0 parks it in the corner; 1 puts it in front, small
- * and pointing the way it goes. On a wide map it waits where there are no worlds: a corner, or below them on the near one. Kept close to the camera so no world ever comes between.
+ * and pointing the way it goes. On a map it waits where there are no worlds and no windows. Kept close to the camera so no world ever comes between.
  */
 export function rocketSpot(room: Room, distance: number, flying: number, heading: number, map = 0, far = 1): { position: THREE.Vector3; tilt: number; scale: number } {
   const depth = distance * 0.3;
   const halfH = depth * TAN, halfW = (halfH * room.width) / room.height;
   const tall = isTall(room);
-  const parkX = tall ? 0.7 : lerp(0.72, lerp(0.2, -0.76, far), map), parkY = tall ? 0.36 : lerp(0.3, lerp(-0.7, -0.62, far), map);
+  const parkX = tall ? 0.7 : lerp(0.72, lerp(0.2, -0.3, far), map), parkY = tall ? lerp(0.36, lerp(0.36, 0.2, far), map) : lerp(0.3, -0.7, map);
   const x = lerp(parkX * halfW, 0, flying), y = lerp(parkY, -0.16, flying) * halfH;
   return {
     position: new THREE.Vector3(x, y, -depth),

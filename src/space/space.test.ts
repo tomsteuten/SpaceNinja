@@ -10,7 +10,7 @@ import { measured, farSize, unpack } from './moonLand';
 import { EARTH_RADIUS, earthAt, earthLight, moonView, SUN_RADIUS, sunFromEarth } from './moon';
 import type { Body } from './system';
 import { between, clearOf, eyeOf, FIRST, firstView, FOV, MAP_LOOK, mapShot, round, worldShot, type Room, type Shot } from './view';
-import { daySeconds, EARTH_DAY, isNear, mapSize, moonsOf, PLANETS, reach, shownSize, WORLDS, worldOf, yearLine } from './worlds';
+import { daySeconds, EARTH_DAY, isNear, mapSize, MOON_MET, MOON_ON_MAP, moonsOf, PLANETS, reach, shownSize, WORLDS, worldOf, yearLine } from './worlds';
 
 const ROOMS: Room[] = [
   { width: 390, height: 844, clearHeight: 624, raise: 90 },
@@ -156,6 +156,23 @@ describe('the camera in space', () => {
         expect((edge.x - at.x) * room.width, `${w.id} on ${room.width}`).toBeGreaterThan(38); // pixels across
         expect(Math.abs(at.x), w.id).toBeLessThan(0.95);
         expect(Math.abs(at.y) * room.height, w.id).toBeLessThan(room.clearHeight);
+      }
+    }
+  });
+
+  it('flies from the map to the Moon and back past Earth, not through it, for as long as anyone would stay', () => {
+    const earth = bodyOf('earth'), smooth = (k: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (k - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (const room of ROOMS) for (let phase = MOON_MET; phase < 240; phase += 5) {
+      const a = (phase * Math.PI) / 180, orbit = new Vector3(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(2200);
+      const there: Body = { ...bodyOf('moon'), position: orbit.clone().add(earth.position) };
+      const look = firstView(there, earth, room), map = mapShot(MAP_LOOK, room, false);
+      for (const out of [true, false]) for (let k = 0; k <= 1; k += 0.01) {
+        const mapness = out ? 1 - smooth(k, 0.1, 0.9) : smooth(k, 0.1, 0.9);
+        const position = orbit.clone().lerp(new Vector3(...MOON_ON_MAP[room.width < room.height ? 'tall' : 'wide']).multiplyScalar(1000), smooth(mapness, 0, 1)).add(earth.position);
+        const moon = worldShot({ ...there, position }, look, room), eye = eyeOf(out ? between(map, moon, k) : between(worldShot(there, look, room), map, k));
+        const grown = (id: string) => (shownSize(worldOf(id)) * (1 - mapness) + mapSize(worldOf(id)) * mapness) * 1000;
+        expect(eye.distanceTo(earth.position) / grown('earth'), `${room.width}, Moon at ${phase}, ${out ? 'to' : 'from'} it, ${k}`).toBeGreaterThan(1.1);
+        expect(eye.distanceTo(position) / grown('moon'), `${room.width}, Moon at ${phase}, ${out ? 'to' : 'from'} it, ${k}`).toBeGreaterThan(1.1);
       }
     }
   });

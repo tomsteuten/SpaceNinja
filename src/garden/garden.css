@@ -47,10 +47,39 @@ body.canback #back { visibility: visible; opacity: 1; }
 body.named #names { visibility: visible; opacity: 1; }
 #names button { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 7px 5px; background: none; color: #fff; text-shadow: 0 1px 4px #000, 0 0 2px #000; white-space: nowrap; }
 #names svg { width: 22px; height: 22px; }
-/* A little Sun: you can land here. Dim until its morning has been seen. */
-#names .morning { display: contents; }
-#names .morning svg { filter: brightness(.55) saturate(.7); }
-#names .seen .morning svg { filter: drop-shadow(0 0 6px #ffb02e); }
+#names .window { width: 34px; height: 34px; margin-left: 4px; }
+
+/* A little window for each world to bring a morning to: night inside, or the Sun up. */
+.window { border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px #8b9ad6; }
+.window .night { fill: #1a2658; }
+.window .day { fill: var(--sky); opacity: 0; transition: opacity 1.4s; }
+.window .sun { transform: translateY(34px); transition: transform 1.8s ease-out; }
+.window .land { filter: brightness(.5); transition: filter 1.4s; }
+.window .stars { transition: opacity 1s; }
+.lit .window { box-shadow: 0 0 0 3px #ffd24a, 0 0 12px 4px #ffc93a; }
+.lit .window .day { opacity: 1; }
+.lit .window .sun { transform: none; }
+.lit .window .land { filter: none; }
+.lit .window .stars { opacity: 0; }
+
+/* All of them in a row on the map, and at the end the way home. */
+#windows { pointer-events: auto; display: none; align-items: center; gap: 12px; padding: 7px 9px; border-radius: 40px; background: #fffdf6; box-shadow: 0 3px 14px #0b123055; }
+body.map #windows, body.finale #windows { display: flex; }
+#windows button { position: relative; width: 50px; height: 50px; border-radius: 50%; background: none; }
+#windows .window { width: 46px; height: 46px; }
+#windows #house { margin-left: 14px; }
+#house::before { content: ''; position: absolute; left: -17px; top: 14px; height: 22px; border-left: 4px dotted #b9b299; }
+#house svg { position: relative; width: 40px; height: 40px; }
+#house i { position: absolute; inset: 0; border-radius: 50%; }
+#house.lit i { background: #ffe58a; box-shadow: 0 0 0 3px #ffd24a, 0 0 12px 4px #ffc93a; }
+#house.next i { border: 6px solid #ffd24a; box-shadow: 0 0 18px #ffb52e; animation: next 1.3s ease-out infinite; }
+#house.next svg { animation: breathe .75s ease-in-out infinite alternate; }
+/* The last morning: the whole row, for all to see. */
+body.finale #windows { zoom: 1.35; }
+#windows.wave > * { animation: hop .6s ease-in-out 2; }
+#windows.wave > :nth-child(2) { animation-delay: .15s; }
+#windows.wave > :nth-child(3) { animation-delay: .3s; }
+#windows.wave > :nth-child(n + 4) { animation-delay: .45s; }
 
 /* Out to the rest of the worlds. */
 #names #more { left: auto; top: auto; right: max(14px, env(safe-area-inset-right)); bottom: var(--bottom); width: 92px; height: 92px; padding: 6px 0 0; flex-direction: column; justify-content: center; gap: 0; border-radius: 50%; background: #fffdf6; color: #26304f; text-shadow: none; box-shadow: 0 4px 0 #d6cfb8, 0 6px 16px #0b123055; }
@@ -67,10 +96,7 @@ body.named #names { visibility: visible; opacity: 1; }
 #again { position: absolute; left: calc(50% - 38px); bottom: calc(var(--bottom) + 16px); width: 76px; height: 76px; border-radius: 50%; box-shadow: 0 4px 0 #d6cfb8, 0 6px 16px #0b123055; }
 #again svg { grid-area: 1 / 1; width: 84%; height: 84%; }
 #again svg:first-child { width: 44%; height: 44%; }
-body.waiting :is(#foot, #names, #homepin) { display: none; }
-/* On the first trip the little Suns would only be one more thing to wonder about. */
-body.first #names .morning { display: none; }
-body.first #homepin { pointer-events: none; }
+body.waiting :is(#foot, #names, #homepin, #windows) { display: none; }
 
 /* What to do, shown and not told. Nothing here can be touched. */
 #hint { position: fixed; inset: 0; pointer-events: none; }
@@ -88,7 +114,7 @@ body.first #homepin { pointer-events: none; }
 #hand { position: absolute; left: -66px; top: -5px; width: 88px; height: 88px; transform-origin: 66px 5px; will-change: transform; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 4px 7px #0b1230aa); }
 #hand > div { transform-origin: 76% 6%; transition: transform .15s; }
 #hand.grab > div { transform: scale(.86); }
-#hint:is([data-at='start'], [data-at='button'], [data-at='world']) #hand > div { animation: tap 1.1s ease-in-out infinite; }
+#hint:not([data-at='sun'], [data-at='look']) #hand > div { animation: tap 1.1s ease-in-out infinite; }
 #hand svg { width: 100%; height: 100%; }
 
 #cover { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px; color: #fff; background: linear-gradient(#22336e, #e9895a 78%, #3f7a3c 78.2%); transition: opacity .6s; }
@@ -97,7 +123,9 @@ body.first #homepin { pointer-events: none; }
 #cover.cut i { display: none; }
 #cover i { width: 76px; height: 76px; border-radius: 50%; background: #ffe08a; box-shadow: 0 0 60px 22px #ffb45a99; animation: rise 1.6s ease-in-out infinite alternate; }
 
-@media (min-aspect-ratio: 1/1) { #words { position: fixed; left: 0; right: 0; width: fit-content; margin: 0 auto; top: var(--top); max-width: min(500px, calc(100vw - 200px)); } }
+@media (min-aspect-ratio: 1/1) { #words { position: fixed; left: 0; right: 0; width: fit-content; margin: 0 auto; top: var(--top); max-width: min(500px, calc(100vw - 200px)); }
+  #windows { position: fixed; left: var(--edge); bottom: var(--bottom); }
+  body.finale #windows { inset: calc(var(--top) + 62px) auto auto 50%; transform: translateX(-50%); } }
 @media (max-height: 480px) {
   body { font-size: 17px; --bottom: max(6px, env(safe-area-inset-bottom)); --top: max(10px, env(safe-area-inset-top)); }
   #foot { justify-items: end; padding: 0 max(16px, env(safe-area-inset-right)); }
@@ -109,17 +137,22 @@ body.first #homepin { pointer-events: none; }
   #words b { display: inline; font-size: 1.1em; }
   #words b:not(:empty)::after { content: ' · '; }
   #words.year b:not(:empty)::after { content: none; }
+  #windows { padding: 5px 7px; gap: 8px; }
+  #windows button { width: 44px; height: 44px; }
+  #windows .window { width: 40px; height: 40px; }
+  #names .window { width: 28px; height: 28px; }
   #words i { width: 56px; height: 56px; }
   #words.year { grid-template-columns: 56px auto; }
 }
-@media (max-aspect-ratio: 1/1) { #names #more { right: auto; left: 16px; bottom: calc(var(--bottom) + 80px); } }
-@media (max-width: 480px) { #words { font-size: 19px; } #names { font-size: 13px; } }
+@media (max-aspect-ratio: 1/1) { #names #more { right: auto; left: 16px; bottom: calc(var(--bottom) + 156px); } }
+@media (max-width: 480px) { #words { font-size: 19px; } #names { font-size: 13px; } #names .window { width: 30px; height: 30px; } }
 
 @keyframes pop { from { transform: scale(.85); opacity: 0; } }
+@keyframes hop { 50% { transform: translateY(-9px); } }
 @keyframes next { from { transform: scale(1); } to { transform: scale(1.45); opacity: 0; } }
 @keyframes breathe { to { transform: scale(1.14); } }
 @keyframes tap { 0%, 100% { transform: translate(7px, 12px) rotate(4deg); } 45%, 60% { transform: scale(.88); } }
 @keyframes along { to { stroke-dashoffset: -23; } }
 @keyframes year { to { transform: rotate(-360deg); } }
 @keyframes rise { from { transform: translateY(60px); } to { transform: translateY(-30px); } }
-@media (prefers-reduced-motion: reduce) { #words.pop, #fly.next svg, #fly.next::before, #play svg, #ring::after, #path *, #cover i { animation: none; } #fly.next::before { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { #words.pop, #fly.next svg, #fly.next::before, #play svg, #house.next :is(i, svg), #windows.wave > *, #ring::after, #path *, #cover i { animation: none; } #fly.next::before { transform: scale(1.15); } }

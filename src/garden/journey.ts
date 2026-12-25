@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { EARTH_CENTRE } from './sky';
 import { ROCKET_SPOT } from './garden';
-import { EARTH_R as R, type SkyWindow } from './turning';
+import { EARTH_R as R, hourAngle, type SkyWindow } from './turning';
 
 const { smoothstep, lerp, DEG2RAD } = THREE.MathUtils;
 
@@ -109,3 +109,19 @@ const tilted = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1
   };
 }
 
+/** The least time spent beside Earth on the way up, in seconds. */
+export const RIDE_SECONDS = 8;
+/**
+ * On the way up the child sees why it got dark: beside Earth, the house is carried round into the night
+ * while the Sun stays where it is. How fast Earth turns for that, in radians a second: enough to get the
+ * house well into the dark if evening is near, and otherwise as fast as is still easy to follow.
+ */
+export function rideRate(turn: number): number {
+  const left = 165 * DEG2RAD - hourAngle(turn);
+  return left < 0 ? 12 * DEG2RAD : Math.min(17 * DEG2RAD, Math.max(4.5 * DEG2RAD, left / RIDE_SECONDS));
+}
+/** Which side to watch from, in degrees, so that the house is in the picture as it goes round. */
+export function rideYaw(yaw: number, turn: number, reach = 55): number {
+  const off = THREE.MathUtils.euclideanModulo(hourAngle(turn) / DEG2RAD - yaw + 180, 360) - 180;
+  return yaw + off - THREE.MathUtils.clamp(off, -reach, reach);
+}

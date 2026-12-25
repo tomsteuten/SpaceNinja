@@ -21,11 +21,18 @@ rest of this file. The two share only the service worker (`sw/`, `src/session/of
 
 - **Time only goes forward** (owner, after playing it): the Sun crosses the garden by itself, a drag
   only hurries it, and nothing may ever run it backwards. In space a drag moves the camera, never time.
-- **The first trip** (`trip.ts`; owner: a child did not know what to do): until it has been done once there
-  is one thing to do at each moment, glowing, and nothing else to choose. Pull the Sun down, fly up, tap the
-  Moon, land, pull the Sun up, fly home, pull the Sun up. The step is worked out afresh from where the child is,
-  never stored. Anything else touched only asks again; waiting is always safe. `localStorage` remembers it is
-  done. It can be played again from the start screen, which the arrow in the garden leads back to.
+- **One goal: a morning for every world** (owner: the first version "forced me to go back and forth"). Pull the Sun
+  down in the garden, blast off, and the map opens with every world free to visit. Each landing has a little window
+  on the map (`windows.ts`): night inside until its morning has been brought, then the Sun is up. When all are lit
+  the house at the end of the row shines, and the last flight is home, for morning in the garden.
+- **What glows never goes in a circle** (`goal.ts`). `nextAt` works out the one thing to touch from where the child
+  is, never stored; `goal.test.ts` follows it to the end, with landings that do not exist yet. It points and never
+  locks: any world can be tapped at any time. Something `soft` does not glow and is only pointed at after a wait:
+  the way back from a world with no landing, or an idea once all is done. Waiting is always safe.
+- Home is only the small house in the row, or on Earth itself, until every window is lit. Going early is fine, but that
+  morning does not count, so nothing is promised by it. A finished game can be played again from the start screen.
+- **The ride** (`rideRate`, `rideYaw` in `journey.ts`) is the heart of the explanation: on every way up, beside Earth, the
+  house is seen carried round into the dark while the Sun stays put. It has no button and goes on to the map by itself.
 - **Shown, not told** (`hint.ts`): a dotted path with an arrow for the Sun, and a hand that really pulls it, so
   a child who only watches gets there too. The same in the garden, on Mars and on the Moon. The hand still
   moves with reduced motion, because it is the instruction. Pulling the Sun down or up works as well as along.
@@ -36,18 +43,19 @@ rest of this file. The two share only the service worker (`sw/`, `src/session/of
 - `src/space/worlds.ts` is the data (sizes, orbits, tilts, facts), `system.ts` the scene, `view.ts` the
   camera and flights, `maps/README.md` the map credits. `landings.ts` lists the worlds to land on, with
   their words; `mars.ts` and `moon.ts` are their ground scenes, on what `ground.ts` shares.
-- **The map is the middle of everything** (owner found the first navigation confusing). Tap a world or
-  its name to go; the one arrow, always top left, comes back, as does zooming right out. It starts close, with
-  the Sun and the four nearest planets drawn big; zooming out or the "More" planet shows the rest, and the arrow
-  comes back in. After a launch
-  the view goes on to the map by itself. The one big button is always the rocket: up, land, or home.
-  Do not add a second way to say any of these.
-- **The point is mornings**: land somewhere in the dark and see the Sun come up there. A little Sun by
-  the name on the map is dim until that morning has been seen, then lit (kept in `localStorage`).
-  Going home always arrives just before dawn. Mars and the Moon so far; a new landing needs `land: true`
-  in `worlds.ts`, an entry in `landings.ts`, its own ground scene, and only what is true of that sky.
-- Moons have no name on the map, so their planet carries the little Sun: the one by Earth is the Moon's,
-  and beside Earth it is by the Moon's own name. It is lit once every landing there has been seen.
+- **The map is the middle of everything**: every trip comes back to it, never home. Tap a world, its name or its window
+  to go; the one arrow, always top left, comes back, as does zooming right out. It starts close, with the Sun, the four
+  nearest planets and our Moon drawn big; zooming out or the "More" planet shows the rest, and the arrow comes back
+  in. The big button is always the rocket: up, or land. Do not add another way to say any of these.
+- Our Moon stands beside Earth on the close map (`MOON_ON_MAP`), not where its orbit has it, and goes to its orbit during
+  the flight. On the map of every world there is no room for it, but its window is still in the row.
+- **A new landing** needs `land: true` in `worlds.ts`, an entry in `landings.ts` (its place there is the order it is
+  suggested in), its own ground scene, and only what is true of that sky. The goal, the window and the words follow
+  from that, also for one on the far map. A finished game opens again with that one window dark.
+- A world without a landing has no window, so it never looks unfinished: it has its fact, how often morning comes there
+  because it turns (`morningLine`), its year and its moons.
+- `localStorage` keeps `spaceninja:mornings`. `spaceninja:first-trip` is from the earlier version and is only read to
+  bring its saves over (`readMornings`).
 - The Moon has no air: black sky by day, no glow before sunrise, hard shadows, stars only in the dark.
   Earth hangs still there and is lit from where the Sun is (`earthLight` in `moon.ts`). It is drawn a
   little over twice as wide as the Sun, not the true nearly four times, or it would not fit.
@@ -65,11 +73,11 @@ rest of this file. The two share only the service worker (`sw/`, `src/session/of
 - Voice (`voice.ts`), for now: the device's own voice reads every line by itself, and none of the old
   recordings play here, so a trip never has two voices. The real recordings come last. Browsers are silent
   until a touch, so everything begins with a big play button, and the first line is said from inside that tap.
-  Lines are for listening: 16 words at most (`trip.test.ts`). Without a voice the pictures must be enough.
+  Lines are for listening: 16 words at most (`goal.test.ts` checks the ones kept as data). Without a voice the pictures must be enough.
 - Keep both horizons clear: the Sun rises at one edge of the picture and sets at the other.
 - `npm run build:garden` makes one self-contained file, `dist-garden/index.html`.
 - In dev and playtest builds the console has `garden.hold(hour, lift, world, landHour)` to freeze a moment (`null`
-  for the map; `landHour` stands on the world at that hour there), which also ends the first trip, and
+  for the map; `landHour` stands on the world at that hour there), and
   `garden.run(seconds)` to skip ahead.
 
 ## Commands

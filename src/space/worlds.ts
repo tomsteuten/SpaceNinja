@@ -91,6 +91,8 @@ export function mapSize(w: World): number {
   if (w.id === 'sun') return 8;
   return 1.05 + 1.05 * Math.pow(w.size, 0.52);
 }
+/** Our Moon on the close map, from Earth, in Earth radii: beside it, on a tall screen and on a wide one. */
+export const MOON_ON_MAP: Record<'tall' | 'wide', [number, number, number]> = { tall: [0.5, 0, -5], wide: [5, 0, 0.6] };
 /** How far the rings reach, in radii of the world. */
 export const RINGS = { saturn: { inner: 1.24, outer: 2.27 }, uranus: { inner: 1.6, outer: 2.02 }, haumea: { inner: 1.75, outer: 1.95 } } as const;
 export const reach = (w: World) => (w.rings ? RINGS[w.rings].outer : Math.max(...(w.shape ?? [1])));
@@ -100,6 +102,8 @@ export const EARTH_DAY = 30;
 export const daySeconds = (hours: number) => EARTH_DAY * Math.sign(hours) * Math.pow(Math.abs(hours) / 24, 0.55);
 /** Seconds for a moon to go once round, by the same squeeze. */
 export const moonSeconds = (days: number) => EARTH_DAY * 1.6 * Math.sign(days) * Math.pow(Math.abs(days), 0.6);
+/** Where our Moon is on its way round when it is flown to from the map, in degrees: from here the way there and back is well clear of Earth. */
+export const MOON_MET = 60;
 /** The worlds on the first, close map: the Sun and its four nearest planets. The rest are a step further out. */
 export const isNear = (w: World) => planetOf(w).orbit <= worldOf('mars').orbit;
 
@@ -111,4 +115,20 @@ export function yearLine(w: World): string {
   if (years < 1) return 'Its year is shorter than ours. Your birthday would come sooner here!';
   if (years < 2) return 'You would wait almost two years for your birthday here!';
   return `You would wait about ${Math.round(years)} years for your birthday here!`;
+}
+
+/** The hours from one morning to the next: a turn, and a little more or less because the world also goes round the Sun. */
+export const morningHours = (w: World) => 1 / Math.abs(1 / w.day - 1 / (w.year * 24));
+const COUNT = ['', '', '', '', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'];
+/**
+ * How often morning comes there, because every world turns. Only for planets. Uranus lies on its side,
+ * where mornings are another story, so it says nothing.
+ */
+export function morningLine(w: World): string {
+  if (w.parent || !w.orbit || w.id === 'earth' || Math.abs(w.lean - 90) < 20) return '';
+  const hours = morningHours(w), days = Math.round(hours / 24);
+  if (hours < 11.5) return `It turns so fast that morning comes every ${COUNT[Math.round(hours)]} hours!`;
+  if (hours < 20) return 'It turns faster than Earth, so morning comes sooner there.';
+  if (hours < 30) return 'It turns about as fast as Earth. Morning comes once a day, like ours!';
+  return `It turns slowly. You would wait ${COUNT[days] ?? days} days for the next morning!`;
 }

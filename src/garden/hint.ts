@@ -7,7 +7,7 @@ import handPicture from '../pictures/hand.svg?raw';
 type Point = { x: number; y: number };
 export type Pointing = { held: boolean } & (
   | { at: 'sun'; /** From the Sun, or from where it will rise. */ path: Point[]; day: boolean }
-  | ({ at: 'start' | 'button' | 'world'; r: number } & Point)
+  | ({ at: 'start' | 'button' | 'house' | 'more' | 'back' | 'world'; r: number } & Point)
   | ({ at: 'look'; wide: number } & Point));
 
 export interface Show { every: number; from: number; to: number; day: number; dark: number }
@@ -65,9 +65,9 @@ export function createHint(show: Show): Hint {
       hand.style.opacity = '1';
       hand.classList.remove('grab');
       if (what.at === 'look') { reach(what.x + (pulled(clock, show) - 0.5) * what.wide, what.y); return; }
-      if (what.at === 'button') {
+      if (what.at !== 'world' && what.at !== 'start') {
         // From whichever side has room, up to its edge, so its picture is never covered.
-        const way = what.x > innerWidth * 0.7 ? 1 : -1;
+        const way = innerWidth - what.x - what.r < 84 ? 1 : -1;
         put(hand, what.x - way * what.r * 0.8, what.y, `rotate(${way * 90}deg)`);
         return;
       }
