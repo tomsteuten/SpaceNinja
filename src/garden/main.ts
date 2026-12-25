@@ -32,7 +32,7 @@ import { frameFor, pose, type Arrival } from './journey';
 import { EARTH_R, hourAngle, isDay, spaceToGarden, sunDirection, turnAt } from './turning';
 import { registerOffline } from '../session/offline';
 import { createSystem, mapUrl } from '../space/system';
-import { between, clampLook, eyeOf, FARTHEST, FIRST, firstView, flightSeconds, FOV, isTall, MAP_IN, MAP_LOOK, MAP_OUT, mapShot, rocketSpot, worldShot, type Look, type Room, type Shot } from '../space/view';
+import { between, clampLook, eyeOf, FARTHEST, FIRST, firstView, flightSeconds, FOV, isTall, MAP_IN, MAP_LOOK, MAP_OUT, mapShot, rocketSpot, round, worldShot, type Look, type Room, type Shot } from '../space/view';
 import type { Ground } from '../space/ground';
 import { LANDINGS } from '../space/landings';
 import { called, EARTH_DAY, isNear, planetOf, WORLDS, worldOf, yearLine, type World } from '../space/worlds';
@@ -153,9 +153,13 @@ function start() {
   const free = () => travel === 1 && heading === 1 && dive === diving && !dawn;
 
   /** Earth is met on the side the garden is on, half in day and half in night. */
-  const firstLook = (w: World): Look => (w.id === 'earth' ? { yaw: hourAngle(turn) >= 0 ? 72 : -72, pitch: 20 * side, zoom: 1 } : firstView(system.bodies.get(w.id)!, w.parent ? system.bodies.get(w.parent) : undefined, room));
+  const firstLook = (w: World, from?: number): Look => (w.id === 'earth' ? { yaw: hourAngle(turn) >= 0 ? 72 : -72, pitch: 20 * side, zoom: 1 } : firstView(system.bodies.get(w.id)!, w.parent ? system.bodies.get(w.parent) : undefined, room, from));
   const target = (): Shot => (focus ? worldShot(system.bodies.get(focus.id)!, look, room) : mapShot(look, mapRoom, far));
-  const shot = (): Shot => (flight ? between(flight.shot, target(), flight.k) : target());
+  const shot = (): Shot => {
+    if (!flight) return target();
+    const family = (w: World | null) => w && (w.parent ?? w.id), home = family(focus);
+    return home && home === family(flight.from) ? round(flight.shot, target(), flight.k, system.bodies.get(home)!.position) : between(flight.shot, target(), flight.k);
+  };
   const mapness = () => {
     const to = focus ? 0 : 1;
     return flight ? lerp(flight.map, to, smoothstep(flight.k, 0.1, 0.9)) : to;
@@ -323,15 +327,16 @@ function start() {
     tour = false;
     nudge(false);
     if (to === focus && (to || out === far)) { if (!flight) welcome(); return; }
-    const from = focus, before = shot(), map = mapness();
+    const from = focus, before = shot(), map = mapness(), yaw = look.yaw;
     looks.yaw = looks.pitch = 0;
     focus = to;
     if (!to) far = out;
-    look = to ? firstLook(to) : { ...MAP_LOOK };
+    look = to ? firstLook(to, from && to.parent === from.id ? THREE.MathUtils.euclideanModulo(yaw + 180, 360) - 180 : undefined) : { ...MAP_LOOK };
     arrival = { ...look };
     // Which way the rocket's nose points: the way the target lies on the screen now.
     const way = (to ? system.bodies.get(to.id)!.position : new THREE.Vector3()).clone().sub(before.centre).applyQuaternion(before.quaternion.clone().invert());
     flight = { from, shot: before, k: 0, seconds: flightSeconds(from, to), map, heading: Math.hypot(way.x, way.y) > 1 ? clamp(Math.atan2(-way.x, way.y), -1.9, 1.9) : 0 };
+    if (to) LANDINGS[to.id]?.fetch?.();
     if (to) { if (to.parent) system.sharpen(to.parent); system.sharpen(to.id); system.face(to.id, look.yaw, flight.seconds + 2); }
     visit = 0;
     show(to ? `Off to ${called(to)}!` : out ? 'Look at all the worlds!' : 'Let’s look at the map!');
@@ -798,10 +803,10 @@ function start() {
   };
   const Z = new THREE.Vector3(0, 0, 1);
 
-  /** Falling towards a world: closer and round to its morning side. */
+  /** Falling towards a world: closer, and then round to its morning side. A moon's planet is too near to turn sooner. */
   const falling = (): Shot => {
     const k = smoothstep(dive / AIR, 0, 1), body = system.bodies.get(focus!.id)!;
-    const yaw = look.yaw + (THREE.MathUtils.euclideanModulo(-84 - look.yaw + 180, 360) - 180) * k;
+    const yaw = look.yaw + (THREE.MathUtils.euclideanModulo(-84 - look.yaw + 180, 360) - 180) * smoothstep(dive / AIR, 0.45, 1);
     return worldShot(body, { yaw, pitch: lerp(look.pitch, 4, k), zoom: look.zoom * Math.pow(0.27 / look.zoom, k) }, room);
   };
   const drawLanding = () => {

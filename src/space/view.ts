@@ -57,9 +57,12 @@ export function clearOf(planet: Body, shot: Shot): boolean {
   eye.divideScalar(length);
   return to.distanceTo(eye.multiplyScalar(clamp(to.dot(eye), 0, length))) > shownSize(planet.world) * UNIT * 1.15;
 }
-/** The first look at a world: from its morning side, or for a moon the evening side if its planet is in the way. */
-export function firstView(body: Body, planet: Body | undefined, room: Room): Look {
-  const look = { ...FIRST, pitch: body.world.from ?? FIRST.pitch };
+/**
+ * The first look at a world: from its morning side. A moon is met from the side we are on already (`from`),
+ * so that the flight does not swing round its planet, unless the planet would then be in the way.
+ */
+export function firstView(body: Body, planet: Body | undefined, room: Room, from = FIRST.yaw): Look {
+  const look = { ...FIRST, yaw: planet && from > 0 ? -FIRST.yaw : FIRST.yaw, pitch: body.world.from ?? FIRST.pitch };
   return !planet || clearOf(planet, worldShot(body, look, room)) ? look : { ...look, yaw: -look.yaw };
 }
 
@@ -128,6 +131,21 @@ export function between(a: Shot, b: Shot, k: number): Shot {
     quaternion: a.quaternion.clone().slerp(b.quaternion, smoothstep(k, 0.08, 0.92)),
     distance,
   };
+}
+
+/**
+ * Between two shots in one family, a planet and its moons. The camera goes round the planet at a height
+ * between the two ends, so it is never inside, and looks from the one world across to the other.
+ */
+export function round(a: Shot, b: Shot, k: number, planet: THREE.Vector3): Shot {
+  if (k <= 0) return a;
+  if (k >= 1) return b;
+  const from = eyeOf(a).sub(planet), to = eyeOf(b).sub(planet), e = smoothstep(k, 0, 1);
+  const height = Math.exp(lerp(Math.log(from.length()), Math.log(to.length()), e));
+  const turn = new THREE.Quaternion().setFromUnitVectors(from.normalize(), to.normalize());
+  const eye = from.applyQuaternion(new THREE.Quaternion().slerp(turn, e)).multiplyScalar(height).add(planet);
+  const centre = a.centre.clone().lerp(b.centre, smoothstep(k, 0, 0.8));
+  return { centre, quaternion: new THREE.Quaternion().setFromRotationMatrix(m.lookAt(eye, centre, Y)), distance: eye.distanceTo(centre) };
 }
 
 export const eyeOf = (s: Shot, out = new THREE.Vector3()) => out.copy(v.set(0, 0, s.distance).applyQuaternion(s.quaternion)).add(s.centre);

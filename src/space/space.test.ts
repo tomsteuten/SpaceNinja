@@ -9,7 +9,7 @@ import { LANDINGS } from './landings';
 import { measured, farSize, unpack } from './moonLand';
 import { EARTH_RADIUS, earthAt, earthLight, moonView, SUN_RADIUS, sunFromEarth } from './moon';
 import type { Body } from './system';
-import { between, clearOf, eyeOf, FIRST, firstView, FOV, MAP_LOOK, mapShot, worldShot, type Room, type Shot } from './view';
+import { between, clearOf, eyeOf, FIRST, firstView, FOV, MAP_LOOK, mapShot, round, worldShot, type Room, type Shot } from './view';
 import { daySeconds, EARTH_DAY, isNear, mapSize, moonsOf, PLANETS, reach, shownSize, WORLDS, worldOf, yearLine } from './worlds';
 
 const ROOMS: Room[] = [
@@ -110,6 +110,26 @@ describe('the camera in space', () => {
       moon.position.set(Math.cos(t), 0, -Math.sin(t)).multiplyScalar(w.orbit * planet.radius).applyAxisAngle(new Vector3(Math.sin(towards), 0, -Math.cos(towards)), lean).add(planet.position);
       expect(clearOf(planet, worldShot(moon, firstView(moon, planet, room), room)), `${w.id} at ${a}`).toBe(true);
     }
+  });
+
+  it('never flies through the planet on the way to a moon or back, from either side', () => {
+    for (const room of ROOMS) for (const w of WORLDS.filter((o) => o.parent)) for (const yaw of [72, -72, 150]) for (let a = 0; a < 360; a += 15) {
+      const planet = bodyOf(w.parent!), moon = bodyOf(w.id), t = (a * Math.PI) / 180;
+      const lean = w.id === 'moon' ? 0 : (planet.world.lean * Math.PI) / 180, towards = ((planet.world.towards ?? 0) * Math.PI) / 180;
+      moon.position.set(Math.cos(t), 0, -Math.sin(t)).multiplyScalar(w.orbit * planet.radius).applyAxisAngle(new Vector3(Math.sin(towards), 0, -Math.cos(towards)), lean).add(planet.position);
+      const there = worldShot(moon, firstView(moon, planet, room, yaw), room), here = worldShot(planet, { yaw, pitch: 20, zoom: 1 }, room);
+      for (const [from, to] of [[here, there], [there, here]] as const) for (let i = 0; i <= 40; i++) {
+        const eye = eyeOf(round(from, to, i / 40, planet.position));
+        expect(eye.distanceTo(planet.position) / planet.radius, `${w.id} at ${a}`).toBeGreaterThan(1.1);
+        expect(eye.distanceTo(moon.position) / moon.radius, `${w.id} at ${a}`).toBeGreaterThan(1.5);
+      }
+    }
+  });
+
+  it('meets our Moon from the side we are on already', () => {
+    const planet = bodyOf('earth'), moon = bodyOf('moon');
+    moon.position.copy(planet.position).multiplyScalar(1 + (2.2 * planet.radius) / planet.position.length()); // full, out beyond Earth
+    for (const room of ROOMS) for (const side of [1, -1]) expect(Math.sign(firstView(moon, planet, room, 72 * side).yaw)).toBe(side);
   });
 
   it('fits the whole system on every screen', () => {

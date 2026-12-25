@@ -125,6 +125,14 @@ async function bytesOf(url: string): Promise<ArrayBuffer> {
   return bytes.buffer;
 }
 
+let asked: Promise<ArrayBuffer> | undefined;
+const landBytes = () => (asked ??= bytesOf(heightUrl).catch((error: unknown) => { asked = undefined; throw error; }));
+/** Sends for the land on the way to the Moon, so that it is there before the child is. */
+export function fetchLand(): void {
+  landBytes().catch(() => undefined); // asked again on the way down
+  for (const url of [toneUrl, dustUrl]) new Image().src = url;
+}
+
 /** `soften` is the Moon's own way of taking light; `crewX` keeps rocks off the child. `onShape` runs when the ground moves. */
 export function createMoonLand(o: { soften(shader: { fragmentShader: string }): void; pits: THREE.Texture; crewX: number; onShape(): void }): MoonLand {
   const group = new THREE.Group();
@@ -268,7 +276,7 @@ export function createMoonLand(o: { soften(shader: { fragmentShader: string }): 
     o.onShape();
   };
 
-  void bytesOf(heightUrl).then((bytes) => {
+  void landBytes().then((bytes) => {
     shape = unpack(bytes);
     if (framing) build();
   // Without it the ground is a flat plain: still a morning on the Moon.

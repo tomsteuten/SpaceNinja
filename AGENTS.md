@@ -51,6 +51,8 @@ rest of this file. The two share only the service worker (`sw/`, `src/session/of
 - The Moon has no air: black sky by day, no glow before sunrise, hard shadows, stars only in the dark.
   Earth hangs still there and is lit from where the Sun is (`earthLight` in `moon.ts`). It is drawn a
   little over twice as wide as the Sun, not the true nearly four times, or it would not fit.
+- A flight between a planet and its moons goes round the planet (`round` in `view.ts`) and meets the moon from the side
+  the child is on. Other flights use `between`. Neither may take the camera through a world.
 - The Moon's ground is the real Taurus-Littrow valley, from orbiter measurements (`moonLand.ts`, files in
   `src/space/moon-land/`, made by `scripts/prepare-moon-land.py`, credits in `maps/README.md`). The files
   hold no sunlight; shadows come from the shape. Only rocks and craters under a few metres are made up.

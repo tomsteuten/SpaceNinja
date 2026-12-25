@@ -7,9 +7,12 @@ import type { SkyMaps } from '../garden/sky';
 import type { Ground } from './ground';
 import { createMars } from './mars';
 import { createMoon } from './moon';
+import { fetchLand } from './moonLand';
 
 export interface Landing {
   create(maps: SkyMaps, home: Home): Ground;
+  /** Sends for what the ground needs, when the child sets off for this world. */
+  fetch?(): void;
   /** What hides the change of scene on the way down: the colour of the air, or the dark. */
   veil: string;
   words: {
@@ -35,6 +38,7 @@ export const LANDINGS: Record<string, Landing> = {
   },
   moon: {
     create: createMoon,
+    fetch: fetchLand,
     veil: '#05060a',
     words: {
       dark: 'It is still dark on the Moon. See the big blue ball? That is Earth!',
