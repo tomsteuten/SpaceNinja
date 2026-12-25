@@ -5,13 +5,13 @@ import { buildServiceWorker } from './build';
 
 const source = buildServiceWorker({
   template: readFileSync(new URL('./sw.js', import.meta.url), 'utf8'),
-  shell: ['index.html'], textures: [], fingerprints: {},
+  shell: ['index.html', 'classic.html'], textures: [], fingerprints: {},
 });
 
 describe('offline navigation boundary', () => {
-  for (const path of ['/SpaceNinja/', '/SpaceNinja/index.html', '/SpaceNinja/?grownups', '/SpaceNinja/?voices']) {
-    it(`serves the installed game for ${path}`, async () => {
-      expect(await navigate(path)).toBe('installed game');
+  for (const [path, page] of [['/SpaceNinja/', 'index'], ['/SpaceNinja/index.html', 'index'], ['/SpaceNinja/?x', 'index'], ['/SpaceNinja/classic.html', 'classic'], ['/SpaceNinja/classic.html?grownups', 'classic']] as const) {
+    it(`serves the installed ${page} page for ${path}`, async () => {
+      expect(await navigate(path)).toBe(`https://example.com/SpaceNinja/${page}.html`);
     });
   }
   it('leaves nested design previews to the server instead of booting the game at a wrong base URL', async () => {
@@ -28,7 +28,7 @@ async function navigate(path: string) {
       registration: { scope: 'https://example.com/SpaceNinja/' },
       addEventListener(name: string, handler: typeof fetchHandler) { if (name === 'fetch') fetchHandler = handler; },
     },
-    caches: { match: async () => 'installed game' },
+    caches: { match: async (url: string) => url },
   });
   let response: Promise<string> | undefined;
   fetchHandler({

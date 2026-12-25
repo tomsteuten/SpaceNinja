@@ -27,6 +27,7 @@ import { createSky, EARTH_CENTRE, loadMaps } from './sky';
 import { createSound, type Line } from './sound';
 import { frameFor, pose, type Arrival } from './journey';
 import { EARTH_R, hourAngle, isDay, spaceToGarden, sunDirection, turnAt } from './turning';
+import { registerOffline } from '../session/offline';
 import { createSystem, mapUrl } from '../space/system';
 import { between, clampLook, eyeOf, FARTHEST, FIRST, flightSeconds, FOV, isTall, MAP_LOOK, mapShot, rocketSpot, worldShot, type Look, type Room, type Shot } from '../space/view';
 import type { Ground } from '../space/ground';
@@ -717,6 +718,9 @@ function start() {
     cover.classList.add('away');
     last = performance.now();
     renderer.setAnimationLoop(tick);
+    // The one-file build has no manifest and no files beside it. A new version may only take over
+    // before the child has done anything.
+    if (document.querySelector('link[rel=manifest]')) registerOffline(() => travel === 0 && heading === 0 && !tried);
   });
 
   if (import.meta.env.DEV || import.meta.env.VITE_PLAYTEST) {

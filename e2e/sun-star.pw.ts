@@ -13,7 +13,7 @@ test.use({ deviceScaleFactor: 1 });
  */
 async function openToy(page: Page) {
   await page.addInitScript(() => localStorage.setItem('spaceninja.sound.v1', 'off'));
-  await page.goto('/?fast');
+  await page.goto('/classic.html?fast');
   await page.getByRole('button', { name: 'Start playing', exact: true }).click();
   await showWorld(page, 'Sun');
   await page.getByRole('button', { name: 'Fly to Sun', exact: true }).click();

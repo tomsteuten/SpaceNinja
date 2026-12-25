@@ -1,7 +1,7 @@
 import { test, expect, frame, expectRendering, attachShot } from './fixtures';
 
 test('history suspension preserves and resumes the adventure', async ({ page }, info) => {
-  await page.goto('/');
+  await page.goto('/classic.html');
   await page.getByRole('button', { name: 'Start playing', exact: true }).click();
   await expect(page.locator('#boot')).toBeHidden();
   await expectRendering(page);

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#080619" />
+    <meta name="description" content="A gentle space journey to the Sun, Earth, Moon, Mars and Saturn, for young explorers." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Space Ninja — Explore space</title>
+
+    <!--
+      Installable. Measured off a Surface screenshot, the browser's own furniture (tabs,
+      address bar, bookmarks, taskbar) was eating close to a fifth of the screen — more than
+      every CSS change in the layout pass won back put together. Opened from a home-screen
+      icon it runs standalone, and there is no address bar for a child to tap.
+    -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <!--
+      Raster favicons as well as the SVG. When the game is opened over a plain-http address
+      (a phone on the same wifi as the dev server), Chrome does not offer a real install and
+      an "Add to Home screen" shortcut falls back to the favicon — and an SVG favicon does
+      not rasterise to a launcher icon on Android. A PNG does. Over https (the deployed
+      site) the manifest icons take over and give the proper installed-app icon.
+    -->
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png" />
+    <!-- iOS ignores the manifest's icons and reads these instead. -->
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Space Ninja" />
+
+    <!-- Critical boot styling, inlined so the loading state paints before any JS or CSS loads. -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: #080619;
+        color: #efe9ff;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 1.1rem;
+        text-align: center;
+        font-family: ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif;
+        background: radial-gradient(120% 90% at 50% 30%, #1c1440 0%, #080619 70%);
+        /* Above every panel in the interface layer: this is also the crash screen, and a
+           crash has to be visible over whatever was open at the time. */
+        z-index: 70;
+        transition: opacity 0.6s ease;
+      }
+      #boot.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+        /* Kept in the document as the crash screen, so it has to stop being painted
+           rather than be removed. The delay is only on the way out; showing it again is
+           immediate because the base rule transitions opacity alone. */
+        visibility: hidden;
+        transition: opacity 0.6s ease, visibility 0s 0.6s;
+      }
+      #boot .boot-moon {
+        width: 68px;
+        height: 68px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 34% 32%, #fffdf6, #c9c2e6 55%, #6c63a0 100%);
+        box-shadow: 0 0 46px rgba(184, 176, 255, 0.55);
+        animation: bob 2.4s ease-in-out infinite;
+      }
+      #boot p {
+        margin: 0;
+        font-size: 1.15rem;
+        letter-spacing: 0.02em;
+        opacity: 0.85;
+      }
+      #boot .boot-error {
+        display: none;
+        max-width: 30ch;
+        font-size: 1rem;
+        line-height: 1.5;
+        color: #ffd0d0;
+      }
+      #boot.has-error .boot-moon {
+        animation: none;
+        filter: grayscale(1);
+        opacity: 0.4;
+      }
+      #boot.has-error:not(.has-crash):not(.has-load-error) .boot-error--start {
+        display: block;
+      }
+      #boot.has-error .boot-status {
+        display: none;
+      }
+      /* Mid-session, the loop threw. Different words, and a way back that a child can
+         press — the page reloads and the journal is still there. */
+      #boot.has-crash .boot-error--crash {
+        display: block;
+      }
+      #boot.has-error .boot-restart {
+        display: inline-flex;
+      }
+      #boot.has-crash .boot-detail:not(:empty) {
+        display: block;
+      }
+      #boot.has-load-error .boot-error--load { display: block; }
+      #boot.has-load-error .boot-detail:not(:empty) { display: block; }
+      .boot-restart {
+        display: none;
+        align-items: center;
+        min-height: 62px;
+        padding: 0 1.8rem;
+        border: none;
+        border-radius: 999px;
+        font: inherit;
+        font-weight: 800;
+        font-size: 1.2rem;
+        color: #40200a;
+        background: linear-gradient(180deg, #ffb266 0%, #f4762a 52%, #d2551a 100%);
+        box-shadow: 0 5px 0 #a03c11, 0 14px 24px rgba(6, 4, 20, 0.45);
+        cursor: pointer;
+      }
+      /* For the bug report, not for the child: the one line that says what actually
+         stopped, small and copyable. Selectable on purpose. */
+      .boot-detail {
+        display: none;
+        max-width: min(60ch, 90vw);
+        font-size: 0.75rem;
+        line-height: 1.4;
+        color: rgba(239, 233, 255, 0.5);
+        overflow-wrap: anywhere;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      @keyframes bob {
+        0%,
+        100% {
+          transform: translateY(-6px);
+        }
+        50% {
+          transform: translateY(6px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot .boot-moon {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="scene"
+      aria-label="A view of space with the Sun, Earth, Moon, Mars and Saturn"
+    ></canvas>
+
+    <!-- Interface layer. Populated and controlled by src/ui/ui.ts. -->
+    <div id="ui" class="ui" aria-live="polite"></div>
+
+    <div id="boot" role="status">
+      <div class="boot-moon" aria-hidden="true"></div>
+      <p class="boot-status">Getting the stars ready…</p>
+      <p class="boot-error boot-error--start">
+        This little spaceship needs 3D graphics (WebGL) to fly, and this browser could not start
+        them. Try a different browser, or check that hardware acceleration is switched on.
+      </p>
+      <p class="boot-error boot-error--crash">
+        Oh no — the spaceship stopped. Press the button and it will start again. Everything in
+        your journal is safe.
+      </p>
+      <p class="boot-error boot-error--load">
+        The stars could not load. Try again when your connection is ready.
+        Everything in your journal is safe.
+      </p>
+      <button class="boot-restart" type="button">Start again</button>
+      <code class="boot-detail"></code>
+    </div>
+
+    <!-- Independent of the game bundle: a missing module must have an escape too. -->
+    <script>
+      (() => {
+        const boot = document.getElementById('boot');
+        const retry = boot.querySelector('.boot-restart');
+        retry.addEventListener('click', () => location.reload());
+        function failed(detail) {
+          if (boot.classList.contains('is-hidden') || boot.classList.contains('has-error')) return;
+          boot.classList.add('has-error', 'has-load-error');
+          boot.querySelector('.boot-detail').textContent = detail;
+        }
+        function error(event) {
+          if (event.target instanceof HTMLScriptElement || event instanceof ErrorEvent) {
+            failed('The game could not start. Please try again.');
+          }
+        }
+        window.addEventListener('error', error, true);
+        const timeout = setTimeout(() => failed('Loading took too long. Please try again.'), 45000);
+        const observer = new MutationObserver(() => {
+          if (!boot.classList.contains('is-hidden') && !boot.classList.contains('has-error')) return;
+          clearTimeout(timeout);
+          window.removeEventListener('error', error, true);
+          observer.disconnect();
+        });
+        observer.observe(boot, { attributes: true, attributeFilter: ['class'] });
+      })();
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

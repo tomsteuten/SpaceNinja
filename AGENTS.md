@@ -12,11 +12,12 @@ first before spending money or creating accounts. Owner's machine: Windows, Powe
 `&&`; Git Bash is also available), `gh` CLI installed. Playwright uses software WebGL, so
 flights there take 1-2 minutes.
 
-## The restart: garden and solar system (`garden.html`, `src/garden/`, `src/space/`)
+## The restart: garden and solar system (`index.html`, `src/garden/`, `src/space/`)
 
 The game is being rebuilt around its first goal, why the Sun rises and sets. A garden, a blast-off, then
-the whole solar system to fly round, on real NASA and USGS maps. It shares no code with the older game at
-`index.html`, whose rules fill the rest of this file. No toys.
+the whole solar system to fly round, on real NASA and USGS maps. It is the front page (owner, 2026-12-25).
+The older game is kept at `classic.html`, with its query routes (`classic.html?grownups`); its rules fill the
+rest of this file. The two share only the service worker (`sw/`, `src/session/offline.ts`). No toys.
 
 - **Time only goes forward** (owner, after playing it): the Sun crosses the garden by itself, a drag
   only hurries it, and nothing may ever run it backwards. In space a drag moves the camera, never time.
@@ -130,7 +131,7 @@ approves the final recording pass.
   sound choices, grown-up acknowledgement or caches). The grown-ups panel opens on first load,
   by `?grownups`, or by holding a visit's Listen button for two seconds.
 - **Service worker:** generated from `sw/sw.js` by `sw/build.ts`. Shell cache version includes
-  `index.html` contents; media has a separate stable cache. Dev does not register it. An update
+  the contents of both pages; media has a separate stable cache. Dev does not register it. An update
   may reload at the settled title, never during play.
 - **Failure:** a frame-loop error stops the loop, silences audio and shows the crash screen;
   a frozen last frame is never acceptable.
