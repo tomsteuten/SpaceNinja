@@ -62,6 +62,7 @@ e2e/garden.pw.ts          its browser tests
 sw/, src/session/offline.ts, src/pictures/   shared with the old game
 docs/design.md            the design now, and why
 docs/playtests.md         what happened when somebody played
+docs/plan-teaching.md     the plan for teaching that Earth turns; prototype: turn.html, src/garden/turnEarth.ts and letgo.ts
 classic.html, the rest of src/, content/, design/, e2e/old-game/, docs/old-game/   the old game
 ```
 

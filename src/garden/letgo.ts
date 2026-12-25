@@ -29,9 +29,11 @@ export interface Layout { earth: { x: number; y: number; r: number }; sun: { x: 
 
 export function layoutFor(w: number, h: number, side: 1 | -1): Layout {
   const tall = w < h * 0.95, short = h < 480;
+  // The Sun ends where it stood in the garden when the camera let go, or it would be seen to slide.
+  const y = h * (tall ? 0.55 : short ? 0.57 : 0.56);
   const l: Layout = tall
-    ? { earth: { x: w * 0.4, y: h * 0.575, r: Math.min(w * 0.335, h * 0.19) }, sun: { x: w * 0.99, y: h * 0.575, r: w * 0.17 }, pane: { x: w * 0.13, y: 84, w: w * 0.74, h: h * 0.235 } }
-    : { earth: { x: w * 0.575, y: h * (short ? 0.59 : 0.57), r: Math.min(h * (short ? 0.32 : 0.25), w * 0.2) }, sun: { x: w * 0.92, y: h * (short ? 0.59 : 0.57), r: Math.min(w * 0.1, h * 0.22) }, pane: { x: 24, y: h * (short ? 0.32 : 0.38), w: w * 0.28, h: Math.min(h * 0.54, w * 0.25) } };
+    ? { earth: { x: w * 0.385, y, r: Math.min(w * 0.28, h * 0.19) }, sun: { x: w * 0.915, y, r: w * 0.13 }, pane: { x: w * 0.13, y: 84, w: w * 0.74, h: h * 0.235 } }
+    : { earth: { x: w * 0.5, y, r: Math.min(h * 0.32, w * 0.17) }, sun: { x: w * 0.81, y, r: w * 0.072 }, pane: { x: 24, y: h * (short ? 0.32 : 0.38), w: w * 0.24, h: Math.min(h * 0.54, w * 0.23) } };
   if (side < 0) { l.earth.x = w - l.earth.x; l.sun.x = w - l.sun.x; l.pane.x = w - l.pane.x - l.pane.w; }
   return l;
 }

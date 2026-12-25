@@ -12,6 +12,7 @@ the sky, so the finger says the Sun moves, whatever the voice says. Next: Earth 
 round the Sun and the Moon's changing shape are shown too, and not every world needs a morning. The Sun may be moved in
 either direction, if that feels natural and what is seen is right. Guided freedom is fine. The parts below about pulling
 the Sun, about time, and about the one goal are open until that is done.
+The plan, with a prototype of the central moment, is in [plan-teaching](plan-teaching.md).
 
 ## The trip
 
