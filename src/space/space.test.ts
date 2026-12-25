@@ -118,11 +118,14 @@ describe('the camera in space', () => {
       const lean = w.id === 'moon' ? 0 : (planet.world.lean * Math.PI) / 180, towards = ((planet.world.towards ?? 0) * Math.PI) / 180;
       moon.position.set(Math.cos(t), 0, -Math.sin(t)).multiplyScalar(w.orbit * planet.radius).applyAxisAngle(new Vector3(Math.sin(towards), 0, -Math.cos(towards)), lean).add(planet.position);
       const there = worldShot(moon, firstView(moon, planet, room, yaw), room), here = worldShot(planet, { yaw, pitch: 20, zoom: 1 }, room);
+      let fromPlanet = Infinity, fromMoon = Infinity;
       for (const [from, to] of [[here, there], [there, here]] as const) for (let i = 0; i <= 40; i++) {
         const eye = eyeOf(round(from, to, i / 40, planet.position));
-        expect(eye.distanceTo(planet.position) / planet.radius, `${w.id} at ${a}`).toBeGreaterThan(1.1);
-        expect(eye.distanceTo(moon.position) / moon.radius, `${w.id} at ${a}`).toBeGreaterThan(1.5);
+        fromPlanet = Math.min(fromPlanet, eye.distanceTo(planet.position) / planet.radius);
+        fromMoon = Math.min(fromMoon, eye.distanceTo(moon.position) / moon.radius);
       }
+      expect(fromPlanet, `${w.id} at ${a}`).toBeGreaterThan(1.1);
+      expect(fromMoon, `${w.id} at ${a}`).toBeGreaterThan(1.5);
     }
   });
 
