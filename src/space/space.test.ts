@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { ROCKET_SPOT } from '../garden/garden';
@@ -6,6 +6,7 @@ import { frameFor } from '../garden/journey';
 import { gardenSun, turnAt } from '../garden/turning';
 import { landingPose } from './ground';
 import { LANDINGS } from './landings';
+import { measured, farSize, unpack } from './moonLand';
 import { EARTH_RADIUS, earthAt, earthLight, moonView, SUN_RADIUS, sunFromEarth } from './moon';
 import type { Body } from './system';
 import { between, eyeOf, FIRST, FOV, MAP_LOOK, mapShot, worldShot, type Room, type Shot } from './view';
@@ -183,4 +184,33 @@ describe('Earth in the Moon\'s sky', () => {
       }
     });
   }
+});
+
+describe('The Moon\'s real ground', () => {
+  const file = readFileSync(new URL('./moon-land/height.bin', import.meta.url));
+  const land = unpack(new Uint8Array(file).buffer);
+  /** How high the land stands, in degrees, at an angle across from where the camera is. */
+  const skyline = (angle: number, eye: Vector3) => {
+    let top = -90;
+    for (let d = 60; d < 38000; d *= 1.02) {
+      const a = (angle * Math.PI) / 180;
+      top = Math.max(top, (Math.atan2(measured(land, eye.x + Math.sin(a) * d, eye.z - Math.cos(a) * d) - eye.y, d) * 180) / Math.PI);
+    }
+    return top;
+  };
+
+  it('is level where people stand, and under the camera', () => {
+    expect(Math.abs(measured(land, -3.3, -1.2))).toBeLessThan(0.2); // the lander is where heights are counted from
+    for (const [x, z] of [[4.6, 0.4], [-0.9, 2.4], [0.1, 3]] as const) expect(Math.abs(measured(land, x, z))).toBeLessThan(1);
+    for (const { width, height } of ROOMS) { const { eye } = frameFor(width / height); expect(eye.y - measured(land, eye.x, eye.z)).toBeGreaterThan(1.8); }
+  });
+
+  it('has its mountain in the middle and a low skyline where the Sun rises and sets', () => {
+    for (const { width, height } of ROOMS) {
+      const f = frameFor(width / height), size = farSize(f), side = (f.sky.side * 180) / Math.PI;
+      for (const end of [-side, side]) expect(skyline(end / size, f.eye) * size, `${width}x${height}`).toBeLessThan(3);
+    }
+    const f = frameFor(1024 / 768);
+    expect(Math.max(...[-10, -5, 0, 5].map((a) => skyline(a, f.eye)))).toBeGreaterThan(5);
+  });
 });

@@ -150,7 +150,7 @@ export function makeCrew(scene: THREE.Scene, height: Height, rand: () => number,
   }
 
   return {
-    rocket,
+    rocket, child: child.group, dog: dog.group,
     /** `light`, about 0 to 1, is how bright the dust looks; the rocket's windows glow by `lamps`. */
     update({ down, thrust, time, still }: GroundMoment, rocketY: number, light: number, lamps: number) {
       rocket.group.position.copy(ROCKET_SPOT).setY(height(ROCKET_SPOT.x, ROCKET_SPOT.z) + rocketY);

@@ -2,11 +2,18 @@
  * Standing on the Moon: the same Sun as at home, but no air for it to light. The sky stays black in
  * full sunshine, light arrives all at once, shadows are hard and Earth hangs in one place all day.
  *
- * True: the Sun is as wide as from Earth. Earth never crosses the sky, because the Moon keeps one face
+ * True: the ground is Taurus-Littrow, as measured from orbit, from where Apollo 17's lander stands,
+ * looking south-east (`moonLand.ts`). The mountain is 17 km off and 1.8 km high. Every shadow on the
+ * land is worked out from its real shape. The dust close up is read from an Apollo 17 photo.
+ * The Sun is as wide as from Earth. Earth never crosses the sky, because the Moon keeps one face
  * to it; it grows and shrinks from full to thin through the Moon's day, always lit from the Sun's side,
- * and turns while you watch. In the dark it lights the dust. In sunshine the stars are lost in the
- * glare. Squeezed: the Sun's path, as in the garden; the Moon's day, which really lasts a month; and
- * Earth, which should be nearly four times as wide as this Sun and is a little over twice, to fit.
+ * and turns while you watch. In the dark it lights the dust. In sunshine the stars are lost in the glare.
+ *
+ * Squeezed: the Sun's path, as in the garden, where the real one climbs much higher; the Moon's day,
+ * which really lasts a month; Earth, which should be nearly four times as wide as this Sun and is a
+ * little over twice, to fit, and which really hangs higher and further west, out of this view. On a
+ * narrow screen the mountains are drawn smaller, all round, so both ends of the Sun's path stay clear.
+ * Made up: the rocks and the craters under a few metres wide, too small for the measurements.
  */
 import * as THREE from 'three';
 import type { Home } from '../garden/homes';
@@ -14,7 +21,8 @@ import type { Framing } from '../garden/journey';
 import { HELMET_LIGHT, makeLander, randomiser } from '../garden/models';
 import { createEarth, createStars, homeUp, type SkyMaps } from '../garden/sky';
 import { gardenSun, hourAngle, spaceToGarden } from '../garden/turning';
-import { grit, landingPose, makeCrew, makeLand, makeSunlight, rough, scatterRocks, type Ground } from './ground';
+import { grit, landingPose, makeCrew, makeSunlight, type Ground } from './ground';
+import { createMoonLand } from './moonLand';
 
 const { smoothstep, lerp, DEG2RAD } = THREE.MathUtils;
 
@@ -59,34 +67,10 @@ export function earthLight(turn: number, side: 1 | -1, f: Framing, out = new THR
   return out.multiplyScalar(Math.sin(apart)).addScaledVector(earth, Math.cos(apart)).normalize();
 }
 
-/* --- Land: craters on craters, and hills worn round. ------------------------------------------- */
-interface Crater { x: number; z: number; r: number; deep: number }
-const craters: Crater[] = [{ x: -10, z: -19, r: 7.5, deep: 0.2 }, { x: 15, z: -30, r: 10, deep: 0.2 }, { x: -34, z: -52, r: 17, deep: 0.17 }, { x: 5.5, z: -11.5, r: 2.6, deep: 0.24 }, { x: -7.2, z: 3.4, r: 1.7, deep: 0.22 }];
-{
-  const rand = randomiser(1969);
-  while (craters.length < 90) {
-    const r = 0.7 + rand() ** 4 * 13, t = rand() * 6.283, d = 7 + r * 1.5 + rand() ** 1.5 * 130;
-    craters.push({ x: Math.cos(t) * d, z: Math.sin(t) * d, r, deep: 0.1 + rand() * 0.14 });
-  }
-}
-function height(x: number, z: number): number {
-  const far = Math.hypot(x, z), out = smoothstep(far, 8, 40);
-  let y = (rough(x * 0.03 + 5, z * 0.03) - 0.5) * 3.4 * out - (far * far) / 26000;
-  for (const c of craters) {
-    const d = Math.hypot(x - c.x, z - c.z) / c.r;
-    if (d < 2.6) y += c.r * (d < 1 ? (c.deep + 0.055) * d ** 2.4 - c.deep : 0.055 * Math.exp((1 - d) * 3.2) * (1 - smoothstep(d, 2, 2.6)));
-  }
-  const hill = (cx: number, cz: number, w: number, tall: number) => tall * Math.exp(-(((x - cx) / w) ** 2 + ((z - cz) / (w * 0.6)) ** 2) * 1.6) * (0.86 + 0.28 * rough(x * 0.03, z * 0.03));
-  return y + hill(-12, -215, 58, 19) + hill(42, -225, 48, 13) + hill(-62, -230, 40, 8);
-}
-
 /** Moon dust sends light back whichever way it falls, so low sunshine still looks bright on it. */
-function dusty(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment
-      .replace('vec3 irradiance = dotNL * directLight.color;', 'dotNL = 1.25 * dotNL / (dotNL + 0.25); vec3 irradiance = dotNL * directLight.color;'));
-  };
-  return material;
+function dusty(shader: { fragmentShader: string }): void {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment
+    .replace('vec3 irradiance = dotNL * directLight.color;', 'dotNL = 1.25 * dotNL / (dotNL + 0.25); vec3 irradiance = dotNL * directLight.color;'));
 }
 
 export function createMoon(maps: SkyMaps, home: Home): Ground {
@@ -94,7 +78,7 @@ export function createMoon(maps: SkyMaps, home: Home): Ground {
   const rand = randomiser(11);
 
   /* --- Sky: nothing but the stars, the Sun and home. ------------------------------------------- */
-  const stars = createStars(maps, 1000);
+  const stars = createStars(maps, 2300);
   stars.group.traverse((o) => { o.renderOrder = -2; });
   scene.add(stars.group);
 
@@ -114,7 +98,7 @@ export function createMoon(maps: SkyMaps, home: Home): Ground {
   }));
   scene.add(sun);
 
-  const earth = createEarth(maps), homeTurned = homeUp(home), AWAY = 900;
+  const earth = createEarth(maps), homeTurned = homeUp(home), AWAY = 2200;
   (earth.air.material as THREE.Material).depthTest = true;
   earth.globe.scale.setScalar(AWAY * Math.sin(EARTH_RADIUS));
   earth.air.scale.copy(earth.globe.scale);
@@ -125,43 +109,40 @@ export function createMoon(maps: SkyMaps, home: Home): Ground {
   scene.add(earth.globe, earth.air);
 
   /* --- Ground ----------------------------------------------------------------------------------- */
-  const SIZE = 512;
-  // Fine dust pitted all over, repeating without a seam. Heights are in pixels, about a centimetre each.
-  const pits = new Float32Array(SIZE * SIZE);
-  for (let n = 0; n < 420; n++) {
-    const cx = rand() * SIZE, cy = rand() * SIZE, r = 3 + rand() ** 5 * 34, deep = r * (0.1 + rand() * 0.16);
-    for (let y = Math.floor(cy - r * 1.6); y < cy + r * 1.6; y++) for (let x = Math.floor(cx - r * 1.6); x < cx + r * 1.6; x++) {
+  // Craters too small to be seen from orbit, from a hand's width to a few steps across: made up, like
+  // the real ones in number and in how worn they are. Repeats every 23 m without a seam.
+  const SIZE = 512, pits = new Float32Array(SIZE * SIZE);
+  for (let n = 0; n < 520; n++) {
+    const cx = rand() * SIZE, cy = rand() * SIZE, r = Math.min(46, 2.2 / (rand() + 0.002) ** 0.5), deep = r * (0.05 + rand() ** 3 * 0.2);
+    for (let y = Math.floor(cy - r * 1.8); y < cy + r * 1.8; y++) for (let x = Math.floor(cx - r * 1.8); x < cx + r * 1.8; x++) {
       const d = Math.hypot(x - cx, y - cy) / r;
-      pits[((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)]! += deep * (d < 1 ? 1.2 * (d * d * (3 - 2 * d)) - 1 : d < 1.6 ? 0.2 * ((1.6 - d) / 0.6) ** 2 : 0);
+      pits[((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)]! += deep * (d < 1 ? 1.15 * d * d * (3 - 2 * d) - 1 : d < 1.8 ? 0.15 * (1 - smoothstep(d, 1, 1.8)) : 0);
     }
   }
   const pit = (x: number, y: number) => pits[((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)]!;
-  const slopes = grit(SIZE, () => 255), n = new THREE.Vector3(), texels = slopes.image.data as Uint8Array;
+  const slopes = grit(SIZE, () => 128), texels = slopes.image.data as Uint8Array;
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-    n.set(pit(x - 1, y) - pit(x + 1, y) + (rand() - 0.5) * 0.12, pit(x, y - 1) - pit(x, y + 1) + (rand() - 0.5) * 0.12, 2).normalize();
-    texels.set([n.x * 127 + 128, n.y * 127 + 128, n.z * 127 + 128], (y * SIZE + x) * 4);
+    texels.set([128 + (pit(x + 1, y) - pit(x - 1, y)) * 80, 128 + (pit(x, y + 1) - pit(x, y - 1)) * 80], (y * SIZE + x) * 4);
   }
-  const grain = grit(SIZE, () => 212 + (rand() - 0.5) * 50);
-  const dust = new THREE.Color(0x8d8b88), pale = new THREE.Color(0xa8a6a1), dark = new THREE.Color(0x6a6968);
-  const land = makeLand(height, (c, x, _y, z) => {
-    c.copy(dust).lerp(pale, smoothstep(rough(x * 0.07 + 3, z * 0.07), 0.45, 0.7)).lerp(dark, smoothstep(rough(x * 0.03, z * 0.03 + 8), 0.5, 0.72) * 0.6);
-    // Fresh craters are paler, where newer dust was thrown out.
-    for (const k of craters) if (k.deep > 0.19) c.lerp(pale, 0.5 * (1 - smoothstep(Math.hypot(x - k.x, z - k.z) / k.r, 0.8, 1.9)));
-  }, dusty(new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, normalMap: slopes, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 1 })), 170, 240);
-  land.castShadow = true;
-  scene.add(land, ...scatterRocks({
-    rand, height, crewX: CREW, each: 110, material: dusty(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 })),
-    tint: (c, r) => c.setHSL(0.1, 0.03, 0.42 + r() * 0.16),
-  }));
+  const land = createMoonLand({
+    soften: dusty, pits: slopes, crewX: CREW,
+    onShape() {
+      for (const [who, x, z] of standing) who.position.set(x, height(x, z) + 0.02, z);
+    },
+  });
+  const height = land.height, standing: [THREE.Object3D, number, number][] = [];
+  scene.add(land.group);
 
   /* --- Who is here ------------------------------------------------------------------------------ */
-  // Left behind by earlier visitors. The real ones stand nearer the middle of the Moon's face.
+  // Left behind by earlier visitors, on the very spot where Apollo 17's still stands.
   const lander = makeLander();
-  lander.position.set(-3.3, height(-3.3, -1.2) + 0.02, -1.2);
+  standing.push([lander, -3.3, -1.2]);
   lander.rotation.y = 0.5;
   scene.add(lander);
   // With no air to hold it up, dust flies off low and flat instead of billowing.
   const crew = makeCrew(scene, height, rand, new THREE.Color(0xa8a6a1), 0.25, CREW);
+
+  standing.push([crew.child, 1.15 + CREW, 2.4], [crew.dog, 2.15 + CREW, 3]);
 
   /* --- Light ------------------------------------------------------------------------------------ */
   const sunlight = makeSunlight(scene);
@@ -181,16 +162,18 @@ export function createMoon(maps: SkyMaps, home: Home): Ground {
     sunAt: (turn, side, framing, out) => gardenSun(turn, LAT * side, moonView(framing).sky, out),
     update(o) {
       const { camera, framing, turn, side, time, still, ratio } = o, view = moonView(framing);
+      land.frame(framing, camera.aspect);
       const p = landingPose(o.down, view);
       camera.position.copy(p.position);
       camera.quaternion.copy(p.quaternion);
       gardenSun(turn, LAT * side, view.sky, sunDir);
+      land.sun.copy(sunDir);
       const h = sunDir.y;
       // Dark until the edge of the Sun is up, then day at once.
       const direct = smoothstep(h, -0.055, 0.005);
 
-      sun.position.copy(camera.position).addScaledVector(sunDir, 950);
-      sun.scale.setScalar(950 * Math.tan(SUN_RADIUS) * 5);
+      sun.position.copy(camera.position).addScaledVector(sunDir, 2400);
+      sun.scale.setScalar(2400 * Math.tan(SUN_RADIUS) * 5);
       sun.lookAt(camera.position);
       sunUniforms.bright.value = direct;
       stars.group.position.copy(camera.position);
@@ -216,6 +199,7 @@ export function createMoon(maps: SkyMaps, home: Home): Ground {
       ambient.intensity = lerp(0.35 + 0.25 * full, 0.42, direct);
       bounce.color.copy(nightBounce).lerp(dayBounce, direct);
       bounce.intensity = lerp(0.35 + 0.3 * full, 1.5, direct);
+      land.eyes.value = lerp(2.1, 1.25, direct);
       sunlight.intensity = direct * 4.2;
       sunlight.position.copy(sunDir).multiplyScalar(45);
       HELMET_LIGHT.value = lerp(0.4, 1, direct);
