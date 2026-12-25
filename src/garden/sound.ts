@@ -1,28 +1,24 @@
 /**
- * Sound, all optional: the recorded voice, birds by day, crickets by night and a rocket rumble.
+ * Sound, all optional: a voice reading the lines, birds by day, crickets by night and a rocket rumble.
  * Nothing plays until the first touch, because browsers do not allow it.
  */
-import earth from '../audio/recordings/arrival-earth.mp3';
-import turning from '../audio/recordings/spin-intro-earth.mp3';
-import sun from '../audio/recordings/arrival-sun.mp3';
-import moon from '../audio/recordings/spin-moon.mp3';
-import mars from '../audio/recordings/spin-mars.mp3';
-import saturn from '../audio/recordings/spin-saturn.mp3';
-import any from '../audio/recordings/home-any.mp3';
-
-const LINES = { earth, turning, sun, moon, mars, saturn, any };
-export type Line = keyof typeof LINES;
+import type { Friend } from './models';
+import { createVoice } from './voice';
 
 export interface Sound {
   /** Call from a touch or key press. */
   wake(): void;
   readonly on: boolean;
   toggle(): boolean;
-  say(line: Line): void;
-  /** The device's own voice, for words nobody has recorded. Only ever when asked for by a tap. */
-  read(text: string): void;
+  /** Read a line out, in place of any other. */
+  say(text: string): void;
   hush(): void;
+  readonly talking: boolean;
+  /** Lines can be heard, so they last as long as the voice does. */
+  readonly heard: boolean;
   chime(up: boolean): void;
+  /** What a friend says when touched. */
+  hello(who: Friend['voice']): void;
   /** `dayness` 0 to 1, `near` 1 in the garden and 0 in space, `thrust` 0 to 1. */
   update(dayness: number, near: number, thrust: number): void;
   pause(hidden: boolean): void;
@@ -33,9 +29,7 @@ export function createSound(): Sound {
   let ctx: AudioContext | null = null;
   let master: GainNode, rumble: GainNode, crickets: GainNode, birds: GainNode, rumbleFilter: BiquadFilterNode;
   let nextBird = 0;
-  const voice = new Audio();
-  voice.preload = 'auto';
-  let waiting: Line | null = null;
+  const voice = createVoice();
 
   const build = () => {
     ctx = new AudioContext();
@@ -79,34 +73,21 @@ export function createSound(): Sound {
     }
   };
 
-  const speak = (line: Line) => {
-    window.speechSynthesis?.cancel();
-    voice.src = LINES[line];
-    voice.play().catch(() => { waiting = line; });
-  };
-
   return {
     get on() { return on; },
     wake() {
       try { if (!ctx) build(); void ctx!.resume(); } catch { ctx = null; }
-      if (waiting && on) { const line = waiting; waiting = null; speak(line); }
     },
     toggle() {
       on = !on;
-      if (!on) { voice.pause(); waiting = null; window.speechSynthesis?.cancel(); }
+      if (!on) voice.hush();
       if (ctx) master.gain.setTargetAtTime(on ? 0.8 : 0, ctx.currentTime, 0.05);
       return on;
     },
-    say(line) { if (on) speak(line); },
-    read(text) {
-      if (!on || typeof SpeechSynthesisUtterance !== 'function') return;
-      voice.pause();
-      speechSynthesis.cancel();
-      const words = new SpeechSynthesisUtterance(text);
-      words.lang = 'en-GB'; words.rate = 0.9;
-      speechSynthesis.speak(words);
-    },
-    hush() { voice.pause(); waiting = null; window.speechSynthesis?.cancel(); },
+    say(text) { if (on) voice.say(text); },
+    hush() { voice.hush(); },
+    get talking() { return voice.talking; },
+    get heard() { return on && voice.able; },
     chime(up) {
       if (!ctx || !on) return;
       const notes = up ? [523, 659, 784, 1047] : [784, 659, 523];
@@ -117,17 +98,35 @@ export function createSound(): Sound {
         o.connect(g).connect(master); o.start(t); o.stop(t + 1);
       });
     },
+    hello(who) {
+      if (!ctx || !on) return;
+      // Two barks, two rising notes, or three beeps: pitch from, pitch to, how long, how loud.
+      const [type, notes] = ({
+        dog: ['sawtooth', [[520, 240, 0.11, 0.1], [600, 260, 0.13, 0.12]]],
+        child: ['triangle', [[520, 700, 0.14, 0.14], [700, 1050, 0.2, 0.14]]],
+        rover: ['square', [[880, 880, 0.08, 0.035], [1175, 1175, 0.08, 0.035], [1480, 1320, 0.16, 0.035]]],
+      } as const)[who];
+      notes.forEach(([from, to, long, loud], i) => {
+        const t = ctx!.currentTime + i * 0.19, o = ctx!.createOscillator(), soft = ctx!.createBiquadFilter(), g = ctx!.createGain();
+        o.type = type; soft.frequency.value = 1700;
+        o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + long);
+        o.connect(soft).connect(g).connect(master); o.start(t); o.stop(t + long + 0.02);
+      });
+    },
     update(dayness, near, thrust) {
       if (!ctx) return;
       const t = ctx.currentTime;
-      rumble.gain.setTargetAtTime(thrust * 0.9, t, 0.12);
+      // Quieter under the voice.
+      const under = voice.talking ? 0.4 : 1;
+      rumble.gain.setTargetAtTime(thrust * 0.9 * under, t, 0.12);
       rumbleFilter.frequency.setTargetAtTime(140 + 420 * thrust * near, t, 0.2);
-      crickets.gain.setTargetAtTime((1 - dayness) * near, t, 0.4);
-      birds.gain.setTargetAtTime(dayness * near, t, 0.4);
+      crickets.gain.setTargetAtTime((1 - dayness) * near * under, t, 0.4);
+      birds.gain.setTargetAtTime(dayness * near * under, t, 0.4);
       if (on && dayness * near > 0.5 && t > nextBird) { chirp(ctx); nextBird = t + 1.5 + Math.random() * 4; }
     },
     pause(hidden) {
-      if (hidden) { voice.pause(); window.speechSynthesis?.cancel(); void ctx?.suspend(); } else void ctx?.resume();
+      if (hidden) { voice.hush(); void ctx?.suspend(); } else void ctx?.resume();
     },
   };
 }

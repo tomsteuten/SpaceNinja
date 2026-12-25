@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ROCKET_SPOT } from '../garden/garden';
 import type { Framing } from '../garden/journey';
-import { makeChild, makeDog, makeRocket, type RocketModel } from '../garden/models';
+import { makeChild, makeDog, makeRocket, type Friend, type RocketModel } from '../garden/models';
 
 const { smoothstep, lerp } = THREE.MathUtils;
 
@@ -25,6 +25,7 @@ export interface GroundMoment {
 export interface Ground {
   scene: THREE.Scene;
   rocket: RocketModel;
+  friends: Friend[];
   /** Poses the camera and everything else, and returns the sine of the Sun's height. */
   update(o: GroundMoment): { sunHeight: number };
   /** Which way the Sun is drawn at a turn. */
@@ -150,7 +151,8 @@ export function makeCrew(scene: THREE.Scene, height: Height, rand: () => number,
   }
 
   return {
-    rocket,
+    rocket, child: child.group, dog: dog.group,
+    friends: [{ group: dog.group, voice: 'dog' }, { group: child.group, voice: 'child' }] satisfies Friend[] as Friend[],
     /** `light`, about 0 to 1, is how bright the dust looks; the rocket's windows glow by `lamps`. */
     update({ down, thrust, time, still }: GroundMoment, rocketY: number, light: number, lamps: number) {
       rocket.group.position.copy(ROCKET_SPOT).setY(height(ROCKET_SPOT.x, ROCKET_SPOT.z) + rocketY);

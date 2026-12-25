@@ -2,7 +2,7 @@
  * The solar system scene: worlds, moons, rings, orbits, the Sun and the stars.
  *
  * The Sun is at the origin and the planets go round in the x-z plane, anticlockwise seen from the
- * north (+y), as they really do. One Earth radius is `UNIT` long, the same as in the garden, so the
+ * north (+y), as they really do; here they stay still, or a child could not tap them. One Earth radius is `UNIT` long, the same as in the garden, so the
  * launch can hand over from one scene to the other without anything moving.
  */
 import * as THREE from 'three';
@@ -12,7 +12,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import type { Home } from '../garden/homes';
 import { createEarth, createStars, createSun, homeUp, type SkyMaps } from '../garden/sky';
 import { EARTH_R as UNIT, spaceToGarden } from '../garden/turning';
-import { daySeconds, mapSize, moonSeconds, reach, RINGS, shownSize, turnsInTwoYears, WORLDS, worldOf, type World } from './worlds';
+import { daySeconds, isNear, mapSize, MOON_ON_MAP, moonSeconds, reach, RINGS, shownSize, WORLDS, worldOf, type World } from './worlds';
 import ringUrl from './maps/saturn-rings.png';
 
 const { DEG2RAD, lerp, smoothstep } = THREE.MathUtils;
@@ -51,23 +51,28 @@ export interface System {
   earthFrame(out?: THREE.Quaternion): THREE.Quaternion;
   /** Fetch the sharp map for a world, and let go of any not used lately. */
   sharpen(id: string): void;
-  /** Where a world is at a given year, before the first `update` or for the garden's sake. */
-  settle(year: number): void;
   /** Turn a world's best side to where the camera will be in a few seconds. */
   face(id: string, yaw: number, seconds: number): void;
+  /** Where a world is when we are beside it. On the map our Moon stands further from Earth, and still. */
+  placeOf(id: string, moons: number): THREE.Vector3;
   /** The world under a ray, allowing generous fingers. */
   pick(ray: THREE.Ray, camera: THREE.PerspectiveCamera): string | null;
   update(o: {
     camera: THREE.PerspectiveCamera;
     /** The garden's turn: drives Earth. */
     turn: number;
-    /** Years gone by: turns of Earth round the Sun. */
-    year: number;
     /** 0 beside a world, 1 looking at the whole map. */
     map: number;
+    /** Only the near planets are on the map, so half a stranger does not show at its edge. */
+    few: boolean;
+    /** 0 on the close map, 1 on the one of every world, which has no room for our Moon. */
+    farness: number;
     /** 0 to 1: how much of everything but Earth has appeared since the launch. */
     shown: number;
-    time: number; dt: number; ratio: number; size: THREE.Vector2;
+    time: number;
+    /** Seconds the moons have been going round. */
+    moons: number;
+    dt: number; ratio: number; size: THREE.Vector2;
     /** The world visited, and the one being left. Every other planet is just a dot in the sky. */
     focus: string | null; leaving: string | null;
   }): void;
@@ -187,6 +192,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
       const s = surface(w);
       uniforms = s.uniforms;
       globe = new THREE.Mesh(sphere, s.material);
+      if (w.id === 'moon') s.material.transparent = true; // it is solid, but has to be drawn after Earth's air when in front of it
       if (w.shape) globe.scale.set(...w.shape);
     }
     // North leans over towards a compass point of the picture.
@@ -234,10 +240,10 @@ export function createSystem(home: Home, maps: SkyMaps): System {
   const frame = new THREE.Quaternion(), q = new THREE.Quaternion(), m = new THREE.Matrix4();
   const homeTurn = homeUp(home);
   const toSun = new THREE.Vector3(), v = new THREE.Vector3();
-  const place = (w: World, year: number, moonTime: number, out: THREE.Vector3) => {
+  const place = (w: World, moonTime: number, out: THREE.Vector3) => {
     if (!w.orbit) return out.set(0, 0, 0);
     if (!w.parent) {
-      const a = w.at * DEG2RAD + turnsInTwoYears(w) * TAU * (year / 2);
+      const a = w.at * DEG2RAD;
       return out.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(w.orbit * UNIT);
     }
     const parent = made.get(w.parent)!;
@@ -255,11 +261,16 @@ export function createSystem(home: Home, maps: SkyMaps): System {
     return out.setFromRotationMatrix(m).multiply(q.setFromAxisAngle(X, worldOf('earth').lean * DEG2RAD));
   };
 
+  for (const b of made.values()) if (!b.world.parent) place(b.world, 0, b.position);
+
   let clock = 0, mapped = false;
   const system: System = {
     scene, bodies, earthFrame,
 
-    settle(year) { for (const b of made.values()) if (!b.world.parent) place(b.world, year, 0, b.position); },
+    placeOf(id, moons) {
+      const w = made.get(id)!.world, at = place(w, moons, new THREE.Vector3());
+      return w.parent ? at.add(place(made.get(w.parent)!.world, moons, new THREE.Vector3())) : at;
+    },
 
     face(id, yaw, seconds) {
       const body = made.get(id)!, w = body.world;
@@ -303,7 +314,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
       return best;
     },
 
-    update({ camera, turn, year, map, shown, time, dt, ratio, size, focus, leaving }) {
+    update({ camera, turn, map, few, farness, shown, time, moons, dt, ratio, size, focus, leaving }) {
       mapped = map > 0.5;
       const near = focus ? made.get(focus)!.world : null;
       const familyOf = (id: string | null) => (id ? made.get(id)!.world.parent ?? id : null);
@@ -311,16 +322,19 @@ export function createSystem(home: Home, maps: SkyMaps): System {
       const settle = dt > 0 ? 1 - Math.exp(-dt * 3) : 1;
       for (const body of made.values()) {
         const w = body.world;
-        place(w, year, time, body.position);
+        place(w, moons, body.position);
+        const ours = w.id === 'moon' ? 1 - farness : 0; // our Moon is on the close map
+        // To the right of Earth on the screen, whichever way up the map is.
+        if (ours) body.position.lerp(v.set(...MOON_ON_MAP[camera.aspect < 0.95 ? 'tall' : 'wide']).multiplyScalar(UNIT), smoothstep(map, 0, 1));
         if (w.parent) body.position.add(made.get(w.parent)!.position);
         const appear = w.id === 'earth' || w.id === 'sun' ? 1 : shown;
         const mine = (w.parent ?? w.id) === family, his = (w.parent ?? w.id) === other;
         // Where it is going appears at once; what is left behind shrinks to a dot.
         body.near = mine || his || w.id === 'sun' ? (mine ? Math.max(body.near, 0.5) : body.near) + (1 - body.near) * settle : lerp(body.near, w.parent ? 0 : 0.06, settle);
         if (dt === 0) body.near = mine || w.id === 'sun' ? 1 : w.parent ? 0 : 0.06;
-        const there = w.parent ? (1 - smoothstep(map, 0.05, 0.6)) * body.near : lerp(body.near, 1, smoothstep(map, 0, 0.5));
-        body.radius = lerp(shownSize(w), w.parent ? shownSize(w) : mapSize(w), map) * UNIT * Math.max(appear * there, 1e-4);
-        body.group.visible = appear * there > 0.001;
+        const there = w.parent ? lerp(body.near, ours, smoothstep(map, 0.05, 0.6)) : lerp(body.near, 1, smoothstep(map, 0, 0.5));
+        body.radius = lerp(shownSize(w), w.parent && w.id !== 'moon' ? shownSize(w) : mapSize(w), map) * UNIT * Math.max(appear * there, 1e-4);
+        body.group.visible = appear * there > 0.001 && !(few && !isNear(w));
         body.group.scale.setScalar(body.radius);
         if (w.id === 'sun') { sun.group.scale.setScalar(body.radius); sun.group.rotation.y = time * 0.02; continue; }
         if (w.id === 'earth') { earth.uniforms.fill.value = map * 0.4; continue; }
@@ -329,6 +343,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
           // One face always looks at the planet.
           v.copy(made.get(w.parent)!.position).sub(body.position);
           body.globe.rotation.y = Math.atan2(-v.z, v.x);
+          if (w.id === 'moon') body.globe.renderOrder = camera.position.distanceTo(body.position) < camera.position.distanceTo(made.get('earth')!.position) ? earth.air.renderOrder + 1 : 0;
         } else body.globe.rotation.y += (dt / daySeconds(w.day)) * TAU;
         const u = body.uniforms!;
         u.fill!.value = map * 0.4;
@@ -370,7 +385,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
           line.position.copy(parent.position);
           line.quaternion.copy(w.id === 'moon' ? q.identity() : parent.axis.quaternion);
           line.scale.setScalar(v.copy(body.position).sub(parent.position).length());
-          show = w.parent === family && near && !near.parent ? (1 - smoothstep(map, 0, 0.4)) * 0.4 : 0;
+          show = Math.max(w.parent === family && near && !near.parent ? (1 - smoothstep(map, 0, 0.4)) * 0.4 : 0, w.id === 'moon' ? smoothstep(map, 0.35, 0.9) * (1 - farness) * 0.45 : 0);
         } else {
           line.scale.setScalar(w.orbit * UNIT);
           show = smoothstep(map, 0.35, 0.9) * 0.7;

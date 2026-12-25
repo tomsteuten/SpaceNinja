@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { ROCKET_SPOT } from '../garden/garden';
@@ -6,10 +6,11 @@ import { frameFor } from '../garden/journey';
 import { gardenSun, turnAt } from '../garden/turning';
 import { landingPose } from './ground';
 import { LANDINGS } from './landings';
+import { measured, farSize, unpack } from './moonLand';
 import { EARTH_RADIUS, earthAt, earthLight, moonView, SUN_RADIUS, sunFromEarth } from './moon';
 import type { Body } from './system';
-import { between, eyeOf, FIRST, FOV, MAP_LOOK, mapShot, worldShot, type Room, type Shot } from './view';
-import { daySeconds, EARTH_DAY, mapSize, moonsOf, PLANETS, reach, shownSize, turnsInTwoYears, WORLDS, worldOf } from './worlds';
+import { between, clearOf, eyeOf, FIRST, firstView, FOV, MAP_LOOK, mapShot, round, worldShot, type Room, type Shot } from './view';
+import { daySeconds, EARTH_DAY, isNear, mapSize, MOON_MET, MOON_ON_MAP, moonsOf, PLANETS, reach, shownSize, WORLDS, worldOf, yearLine } from './worlds';
 
 const ROOMS: Room[] = [
   { width: 390, height: 844, clearHeight: 624, raise: 90 },
@@ -57,7 +58,14 @@ describe('the worlds', () => {
     expect(daySeconds(worldOf('venus').day)).toBeLessThan(0);
     expect(daySeconds(worldOf('uranus').day)).toBeLessThan(0);
     expect(daySeconds(worldOf('jupiter').day)).toBeLessThan(EARTH_DAY);
-    expect([...'mercury venus earth mars jupiter'.split(' ')].map((id) => turnsInTwoYears(worldOf(id)))).toEqual([8, 3, 2, 1, 0]);
+  });
+
+  it('have years said in birthdays, and true', () => {
+    expect(yearLine(worldOf('mercury'))).toContain('four birthdays');
+    expect(yearLine(worldOf('venus'))).toContain('sooner');
+    expect(yearLine(worldOf('mars'))).toContain('almost two years');
+    expect(yearLine(worldOf('jupiter'))).toContain('about 12 years');
+    expect(yearLine(worldOf('neptune'))).toContain('about 165 years');
   });
 
   it('never touch: moons clear their planet and rings, planets clear each other', () => {
@@ -95,9 +103,41 @@ describe('the camera in space', () => {
     }
   });
 
+  it('is never inside or behind the planet when it arrives beside a moon', () => {
+    for (const room of ROOMS) for (const w of WORLDS.filter((o) => o.parent)) for (let a = 0; a < 360; a += 5) {
+      const planet = bodyOf(w.parent!), moon = bodyOf(w.id), t = (a * Math.PI) / 180;
+      const lean = w.id === 'moon' ? 0 : (planet.world.lean * Math.PI) / 180, towards = ((planet.world.towards ?? 0) * Math.PI) / 180;
+      moon.position.set(Math.cos(t), 0, -Math.sin(t)).multiplyScalar(w.orbit * planet.radius).applyAxisAngle(new Vector3(Math.sin(towards), 0, -Math.cos(towards)), lean).add(planet.position);
+      expect(clearOf(planet, worldShot(moon, firstView(moon, planet, room), room)), `${w.id} at ${a}`).toBe(true);
+    }
+  });
+
+  it('never flies through the planet on the way to a moon or back, from either side', () => {
+    for (const room of ROOMS) for (const w of WORLDS.filter((o) => o.parent)) for (const yaw of [72, -72, 150]) for (let a = 0; a < 360; a += 15) {
+      const planet = bodyOf(w.parent!), moon = bodyOf(w.id), t = (a * Math.PI) / 180;
+      const lean = w.id === 'moon' ? 0 : (planet.world.lean * Math.PI) / 180, towards = ((planet.world.towards ?? 0) * Math.PI) / 180;
+      moon.position.set(Math.cos(t), 0, -Math.sin(t)).multiplyScalar(w.orbit * planet.radius).applyAxisAngle(new Vector3(Math.sin(towards), 0, -Math.cos(towards)), lean).add(planet.position);
+      const there = worldShot(moon, firstView(moon, planet, room, yaw), room), here = worldShot(planet, { yaw, pitch: 20, zoom: 1 }, room);
+      let fromPlanet = Infinity, fromMoon = Infinity;
+      for (const [from, to] of [[here, there], [there, here]] as const) for (let i = 0; i <= 40; i++) {
+        const eye = eyeOf(round(from, to, i / 40, planet.position));
+        fromPlanet = Math.min(fromPlanet, eye.distanceTo(planet.position) / planet.radius);
+        fromMoon = Math.min(fromMoon, eye.distanceTo(moon.position) / moon.radius);
+      }
+      expect(fromPlanet, `${w.id} at ${a}`).toBeGreaterThan(1.1);
+      expect(fromMoon, `${w.id} at ${a}`).toBeGreaterThan(1.5);
+    }
+  });
+
+  it('meets our Moon from the side we are on already', () => {
+    const planet = bodyOf('earth'), moon = bodyOf('moon');
+    moon.position.copy(planet.position).multiplyScalar(1 + (2.2 * planet.radius) / planet.position.length()); // full, out beyond Earth
+    for (const room of ROOMS) for (const side of [1, -1]) expect(Math.sign(firstView(moon, planet, room, 72 * side).yaw)).toBe(side);
+  });
+
   it('fits the whole system on every screen', () => {
     for (const room of ROOMS) {
-      const camera = lensFor(mapShot(MAP_LOOK, room), room);
+      const camera = lensFor(mapShot(MAP_LOOK, room, true), room);
       for (const w of PLANETS) {
         const at = bodyOf(w.id).position.clone().project(camera);
         expect(Math.abs(at.x), w.id).toBeLessThan(0.99);
@@ -106,9 +146,40 @@ describe('the camera in space', () => {
     }
   });
 
+  it('starts close in, with the near planets big enough for small fingers', () => {
+    expect(PLANETS.filter(isNear).map((w) => w.id)).toEqual(['sun', 'mercury', 'venus', 'earth', 'mars']);
+    for (const room of ROOMS) {
+      const shot = mapShot(MAP_LOOK, room, false), camera = lensFor(shot, room);
+      for (const w of PLANETS.filter(isNear)) {
+        const body = bodyOf(w.id), at = body.position.clone().project(camera);
+        const edge = new Vector3(mapSize(w) * 1000, 0, 0).applyQuaternion(shot.quaternion).add(body.position).project(camera);
+        expect((edge.x - at.x) * room.width, `${w.id} on ${room.width}`).toBeGreaterThan(38); // pixels across
+        expect(Math.abs(at.x), w.id).toBeLessThan(0.95);
+        expect(Math.abs(at.y) * room.height, w.id).toBeLessThan(room.clearHeight);
+      }
+    }
+  });
+
+  it('flies from the map to the Moon and back past Earth, not through it, for as long as anyone would stay', () => {
+    const earth = bodyOf('earth'), smooth = (k: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (k - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (const room of ROOMS) for (let phase = MOON_MET; phase < 240; phase += 5) {
+      const a = (phase * Math.PI) / 180, orbit = new Vector3(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(2200);
+      const there: Body = { ...bodyOf('moon'), position: orbit.clone().add(earth.position) };
+      const look = firstView(there, earth, room), map = mapShot(MAP_LOOK, room, false);
+      for (const out of [true, false]) for (let k = 0; k <= 1; k += 0.01) {
+        const mapness = out ? 1 - smooth(k, 0.1, 0.9) : smooth(k, 0.1, 0.9);
+        const position = orbit.clone().lerp(new Vector3(...MOON_ON_MAP[room.width < room.height ? 'tall' : 'wide']).multiplyScalar(1000), smooth(mapness, 0, 1)).add(earth.position);
+        const moon = worldShot({ ...there, position }, look, room), eye = eyeOf(out ? between(map, moon, k) : between(worldShot(there, look, room), map, k));
+        const grown = (id: string) => (shownSize(worldOf(id)) * (1 - mapness) + mapSize(worldOf(id)) * mapness) * 1000;
+        expect(eye.distanceTo(earth.position) / grown('earth'), `${room.width}, Moon at ${phase}, ${out ? 'to' : 'from'} it, ${k}`).toBeGreaterThan(1.1);
+        expect(eye.distanceTo(position) / grown('moon'), `${room.width}, Moon at ${phase}, ${out ? 'to' : 'from'} it, ${k}`).toBeGreaterThan(1.1);
+      }
+    }
+  });
+
   it('flies between any two worlds without a jump', () => {
     const room = ROOMS[0]!;
-    const shots = [mapShot(MAP_LOOK, room), ...['earth', 'mars', 'saturn', 'eris', 'sun'].map((id) => worldShot(bodyOf(id), FIRST, room))];
+    const shots = [mapShot(MAP_LOOK, room, false), mapShot(MAP_LOOK, room, true), ...['earth', 'mars', 'saturn', 'eris', 'sun'].map((id) => worldShot(bodyOf(id), FIRST, room))];
     for (const a of shots) for (const b of shots) {
       let before = between(a, b, 0);
       for (let i = 1; i <= 300; i++) {
@@ -183,4 +254,33 @@ describe('Earth in the Moon\'s sky', () => {
       }
     });
   }
+});
+
+describe('The Moon\'s real ground', () => {
+  const file = readFileSync(new URL('./moon-land/height.bin', import.meta.url));
+  const land = unpack(new Uint8Array(file).buffer);
+  /** How high the land stands, in degrees, at an angle across from where the camera is. */
+  const skyline = (angle: number, eye: Vector3) => {
+    let top = -90;
+    for (let d = 60; d < 38000; d *= 1.02) {
+      const a = (angle * Math.PI) / 180;
+      top = Math.max(top, (Math.atan2(measured(land, eye.x + Math.sin(a) * d, eye.z - Math.cos(a) * d) - eye.y, d) * 180) / Math.PI);
+    }
+    return top;
+  };
+
+  it('is level where people stand, and under the camera', () => {
+    expect(Math.abs(measured(land, -3.3, -1.2))).toBeLessThan(0.2); // the lander is where heights are counted from
+    for (const [x, z] of [[4.6, 0.4], [-0.9, 2.4], [0.1, 3]] as const) expect(Math.abs(measured(land, x, z))).toBeLessThan(1);
+    for (const { width, height } of ROOMS) { const { eye } = frameFor(width / height); expect(eye.y - measured(land, eye.x, eye.z)).toBeGreaterThan(1.8); }
+  });
+
+  it('has its mountain in the middle and a low skyline where the Sun rises and sets', () => {
+    for (const { width, height } of ROOMS) {
+      const f = frameFor(width / height), size = farSize(f), side = (f.sky.side * 180) / Math.PI;
+      for (const end of [-side, side]) expect(skyline(end / size, f.eye) * size, `${width}x${height}`).toBeLessThan(3);
+    }
+    const f = frameFor(1024 / 768);
+    expect(Math.max(...[-10, -5, 0, 5].map((a) => skyline(a, f.eye)))).toBeGreaterThan(5);
+  });
 });
