@@ -66,8 +66,8 @@ Four thought that the house badge could be taken for a button.
    lit half faces up and right. It should face the Sun. New York, 14 December 14:30, is the same.
    In London it is drawn about 40 degrees out, by my own reckoning. This undoes "the Sun shines on one side of it".
 4. **It sends a child to look for a Moon that has set.** London, 20 August 2026, 00:20: "Look, there is the Moon! Can you see it out of your window
-   too?" The Moon set two hours before and is 18 degrees under the ground
-  . Checked for every hour of 2026: when it says so, the Moon is really down 7% of the time
+   too?" The Moon set two hours before and is 18 degrees under the ground.
+   Checked for every hour of 2026: when it says so, the Moon is really down 7% of the time
    in London, 12% in Stockholm, 22% in Tromso, 2% in Sydney, never in Singapore.
 5. **It plays itself and praises the child.** Touching nothing beside Earth: "Good morning! You turned your house to the Sun" after some 17 seconds,
    bedtime done after some 40. The Moon finishes after some 60. A child who only watches is told that they did it, and may never learn that
