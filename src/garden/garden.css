@@ -110,8 +110,10 @@ body.waiting :is(#foot, #names) { display: none; }
 
 #cover { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px; color: #fff; background: linear-gradient(#22336e, #e9895a 78%, #3f7a3c 78.2%); transition: opacity .6s; }
 #cover.away { opacity: 0; pointer-events: none; }
-#cover.away.cut { opacity: 1; transition-duration: .3s; background: #0b1230; }
-#cover.cut i { display: none; }
+#cover.away.cut { opacity: 1; transition-duration: .3s; }
+/* Dark both coming and going: the sunset is for loading only. */
+#cover.dark { background: #0b1230; }
+#cover.dark i { display: none; }
 #cover i { width: 76px; height: 76px; border-radius: 50%; background: #ffe08a; box-shadow: 0 0 60px 22px #ffb45a99; animation: rise 1.6s ease-in-out infinite alternate; }
 
 @media (min-aspect-ratio: 1/1) { #words { position: fixed; left: 0; right: 0; width: fit-content; margin: 0 auto; top: var(--top); max-width: min(500px, calc(100vw - 200px)); }

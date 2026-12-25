@@ -270,7 +270,7 @@ function start() {
   };
 
   const cut = (then: () => void) => {
-    cover.classList.add('cut');
+    cover.classList.add('cut', 'dark');
     setTimeout(() => { then(); cover.classList.remove('cut'); }, 320);
   };
 
