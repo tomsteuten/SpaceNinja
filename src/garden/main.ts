@@ -612,6 +612,7 @@ function start() {
     if (!started) return 'start';
     if (!next || queue.length) return null;
     if (next.touch === 'picture') return idle > 5 ? 'picture' : null; // it glows already
+    if (next.touch === 'path') return earthside.pointing() && 'path'; // not while one picture turns into the next
     if (!next.soft) return next.touch;
     if (place === 'space' && focus && !landed() && !looked && idle > IDEA.look && idle < IDEA.go) return 'look';
     return idle > (landed() && !morning ? 1 : IDEA.go) ? next.touch : null;
