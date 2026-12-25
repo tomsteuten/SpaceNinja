@@ -69,7 +69,8 @@ export default defineConfig({
     target: 'es2020',
     sourcemap: true,
     // Two pages: the game, and the older one it replaced (`classic.html`).
-    rolldownOptions: { input: ['index.html', 'classic.html'] },
+    // The prototype in docs/plan-teaching.md is only in playtest builds, so it cannot go live by accident.
+    rolldownOptions: { input: ['index.html', 'classic.html', ...(process.env.VITE_PLAYTEST ? ['turn.html'] : [])] },
     // One chunk is fine here: it is almost entirely three.js, which every frame needs.
     chunkSizeWarningLimit: 800,
   },

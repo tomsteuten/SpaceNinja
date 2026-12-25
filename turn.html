@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Turn Earth (prototype)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+</head>
+<body>
+  <canvas id="view" aria-label="A garden under the sky. Then Earth beside the Sun: drag Earth to turn it."></canvas>
+  <svg id="beam" aria-hidden="true"><polygon /></svg>
+  <div id="pane" aria-hidden="true" hidden></div>
+  <button id="sound" type="button" aria-label="Sound" aria-pressed="true"></button>
+  <div id="foot"><button id="words" type="button" aria-live="polite"><b></b><span></span></button></div>
+  <div id="start">
+    <button id="play" type="button" aria-label="Play"><svg viewBox="0 0 32 32"><path d="M10 6.5v19a1.5 1.5 0 0 0 2.3 1.3l14.4-9.5a1.5 1.5 0 0 0 0-2.6L12.3 5.2A1.5 1.5 0 0 0 10 6.5Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></button>
+  </div>
+  <div id="hint" aria-hidden="true"></div>
+  <div id="cover"><i></i></div>
+  <script type="module" src="/src/garden/turnEarth.ts"></script>
+</body>
+</html>
