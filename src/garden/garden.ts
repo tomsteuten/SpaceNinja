@@ -48,6 +48,7 @@ export interface GardenLight {
 }
 
 export interface Garden {
+  house: THREE.Group;
   scene: THREE.Scene;
   plot: THREE.Group;
   rocket: RocketModel;
@@ -308,6 +309,7 @@ export function createGarden(): Garden {
 
   return {
     scene, plot, rocket,
+    house: house.group,
     friends: [{ group: dog.group, voice: 'dog' }, { group: child.group, voice: 'child' }],
     update({ sunDir, lift, altitude, time: now, grow, thrust, still, rocketOnly = false, side, shadows: cast = true, far = false, rise = 0 }) {
       const e = rocketOnly ? 0.5 : sunDir.y;

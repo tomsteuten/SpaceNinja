@@ -125,9 +125,15 @@ for (const zone of ['Europe/London', 'Australia/Sydney']) test.describe(zone, ()
     await until(page, { place: 'leave' }, 0.2);
     await run(page, 0.05);
     const [x, y] = spot(await state(page)), still = async (what: string) => { const [a, b] = spot(await state(page)); expect(Math.hypot(a - x, b - y), what).toBeLessThan(3); };
-    for (let i = 0; i < 10 && (await state(page)).place === 'leave'; i++) { await run(page, 0.9); await still('leaving'); await page.waitForTimeout(50); }
+    // And the child's own house is whole and in sight, because it is what moves.
+    const whole = async (what: string) => {
+      const b = await garden<{ l: number; t: number; r: number; b: number }>(page, 'box');
+      expect(Math.min(b.l, b.t, width - b.r, height - b.b), what).toBeGreaterThan(-3);
+    };
+    for (let i = 0; i < 10 && (await state(page)).place === 'leave'; i++) { await run(page, 0.9); await still('leaving'); await whole('leaving'); await page.waitForTimeout(50); }
     await until(page, { place: 'earth', mixing: false });
     await still('beside Earth');
+    await whole('beside Earth');
     const from = (await state(page)).turn;
     for (let i = 0; i < 4; i++) { const path = await garden<Spot[] | null>(page, 'path'); if (path) await drag(page, path); await run(page, 0.3); await still('turning Earth'); }
     expect((await state(page)).turn).toBeGreaterThan(from + 2);

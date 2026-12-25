@@ -19,6 +19,7 @@ the few things that stay are in [AGENTS.md](../AGENTS.md). "Owner" and "playtest
 - **The rocket** roars, smokes and is out of the picture some seconds before the Sun stops, so it does not steal the look.
 - **The window** shows the garden at that very moment, with a beam to the house it is seen from, to join the two views: that
   is what the research says helps ([research](research-children.md)). It is drawn on every second or third frame, without shadows.
+- The child's own house stays whole and in the picture all the way, because it is the thing that moves. That is what limits how big Earth is on a phone.
 - With reduced motion there is no flight: a dark cut, with the Sun in the same place before and after.
 
 ## Beside Earth
@@ -35,7 +36,8 @@ the few things that stay are in [AGENTS.md](../AGENTS.md). "Owner" and "playtest
   few very young children think of it, so we must not plant it. Its last shape is tonight's real one (`tonight.ts`, no signal needed).
 - **The year** is a different picture, so it is not taken for the day: from far away, no window, no houses, a cake at the place
   where it begins and one more candle when Earth is back. Its spin is only told. Seasons are left out: too much at once.
-- **The house on the other side** has a blue roof. Tapping it shows that garden in the window, where it is the other time of day.
+- **The house on the other side** has a blue roof, and comes only after the first morning and bedtime: in the first films it came round in bright
+  sunshine while the child's own went into the dark, and could be taken for it (playtest). Tapping it shows that garden in the window, where it is the other time of day.
 - **Home** is through the window, or the arrow: the garden opens at the time it really is, and the rocket lands after us.
 
 ## The trip

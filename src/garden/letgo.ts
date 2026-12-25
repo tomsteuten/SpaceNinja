@@ -75,18 +75,18 @@ export function layoutFor(mode: Mode, w: number, h: number, lat: number): Layout
     Object.assign(l, { ring: a, ball: 0, earth: { x: l.sun.x - a, y: l.sun.y, r: tall ? 21 : short ? 20 : 34 } });
   } else {
     // How much there is round Earth's middle: the house standing on it, or the Moon on its way round.
-    const round = mode !== 'turn' ? 1 : tall ? 1.2 : 1.13;
+    const round = mode !== 'turn' ? 1 : tall ? 1.42 : 1.13;
     let out: number;
     if (tall) {
       // Down to the left of the Sun: a narrow screen has no room beside it. And below the window.
-      for (out = Math.min(w / 2, (floor - pane.y - pane.h - 10) / 2); out > 40; out--) { l.earth.x = out + 12; l.earth.y = floor - out; if (Math.hypot(sun.x - l.earth.x, sun.y - l.earth.y) > out / round + sun.r + 12) break; }
+      for (out = Math.min(w / 2, (floor - pane.y - pane.h - 10) / 2); out > 40; out--) { l.earth.x = out + 24; l.earth.y = floor - out; if (Math.hypot(sun.x - l.earth.x, sun.y - l.earth.y) > out / round + sun.r + 12) break; }
     } else {
       const left = pane.x + pane.w + 16, right = sun.x - sun.r - 14;
       out = Math.min((right - left) / (1 + 1 / round) , (h * (mode === 'turn' ? 0.33 : short ? 0.42 : 0.36)) * round);
       l.earth.x = Math.max(left + out, (left + right) / 2); l.earth.y = sun.y;
     }
     if (mode === 'turn') l.earth.r = out / round;
-    else { l.ball = out * 0.115; l.ring = out - l.ball - 3; l.earth.r = out * (tall ? 0.33 : 0.3); }
+    else { l.ball = out * (tall ? 0.19 : short ? 0.18 : 0.13); l.ring = out - l.ball - 3; l.earth.r = out * (tall ? 0.33 : 0.3); }
   }
   if (side < 0) { l.earth.x = w - l.earth.x; l.sun.x = w - l.sun.x; l.pane.x = w - l.pane.x - l.pane.w; }
   return l;
@@ -170,8 +170,8 @@ export function letGo(k: number, turn: number, lat: number, f: Framing, s: Stage
 export function clearSun(camera: THREE.PerspectiveCamera, x: number, y: number, k: number, lat: number, wide: number): void {
   const still = camera.quaternion.clone(), right = new THREE.Vector3(1, 0, 0), down = EARTH_CENTRE.clone().sub(camera.position);
   // From as high as it was, to clear of the hills as well: seen low over the ground they stand well above Earth's edge.
-  const high = Math.asin(gardenSun(LET_GO, lat, frameFor(camera.aspect).sky).y), clear = lerp(high, Math.max(high, 10 * DEG2RAD), smoothstep(k, 0, 0.14));
-  const edge = Math.asin(Math.min(1, R / down.length())) + lerp(clear, wide, smoothstep(k, 0.3, 0.6));
+  const high = Math.asin(gardenSun(LET_GO, lat, frameFor(camera.aspect).sky).y), clear = lerp(high, Math.max(high, 7.5 * DEG2RAD), smoothstep(k, 0, 0.14));
+  const edge = Math.asin(Math.min(1, R / down.length())) + lerp(clear, wide, smoothstep(k, 0.16, 0.45));
   down.normalize();
   const look = (up: number) => {
     camera.quaternion.copy(still).multiply(new THREE.Quaternion().setFromAxisAngle(right, up));

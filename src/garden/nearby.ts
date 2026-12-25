@@ -33,6 +33,8 @@ export interface Ground {
   wobble?: number;
 }
 export interface Beside {
+  /** How much of the house on the other side of Earth there is. */
+  other: number;
   turn: number; time: number; stage: Stage;
   /** How far round the year, and the Moon, and how much of each picture is showing. */
   year: number; phase: number; moonness: number; yearness: number;
@@ -49,6 +51,8 @@ export interface Nearby {
   beside(o: Beside): void;
   /** On the screen, after `beside`. Heights are above the ground, in the garden's units. */
   house(turn: number, height?: number): Point;
+  /** The edges of the child's own house in the picture, as last drawn. */
+  houseBox(): { l: number; t: number; r: number; b: number };
   farHouse(): Point;
   moonSpot(phase: number): Point & { r: number };
   yearSpot(year: number): Point;
@@ -182,8 +186,7 @@ export function createNearby(o: { renderer: THREE.WebGLRenderer; camera: THREE.P
     garden.update({ sunDir, lift: k, altitude, time: g.time, grow, thrust: g.thrust, still, side, rise: g.rocket ?? 1e3 });
     renderer.render(sky.scene, camera);
     renderer.render(scene, camera);
-    // It is on the far side of Earth, but on the way out it may come over the edge.
-    if (k > 0.4) houses(grow * smoothstep(k, 0.4, 0.8), sunDir, g.turn);
+    // The other house is not drawn: this is about one house, and the other would come round in bright sunshine as it goes into the dark.
     Object.assign(sun, onScreen(sunPosition.clone()), { r: sunRadius / deep * focal(camera.fov, h) });
   };
 
@@ -227,7 +230,7 @@ export function createNearby(o: { renderer: THREE.WebGLRenderer; camera: THREE.P
     garden.plot.visible = grow > 0.5;
     renderer.render(sky.scene, camera);
     renderer.render(scene, camera);
-    houses(grow, sunDir, b.turn);
+    if (b.other > 0) houses(grow * b.other, sunDir, b.turn);
     Object.assign(sun, onScreen(sunPosition.clone()), { r: (s.sunRadius / s.distance) * focal(SPACE_FOV, full.h) });
   };
 
@@ -236,6 +239,14 @@ export function createNearby(o: { renderer: THREE.WebGLRenderer; camera: THREE.P
     ground, leaving, beside, houses, sun, bare: () => showOnly({ sun: false }),
     // Its place in space then, seen from the garden's frame now.
     house: (turn, height = 40) => onScreen(inGarden(new THREE.Vector3(0, R + height, 0).applyMatrix4(spaceToGarden(turn, home.lat, new THREE.Matrix4()).invert()))),
+    houseBox() {
+      const box = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
+      for (const x of [-2.8, 2.8]) for (const y of [0, 5.2]) for (const z of [-2.1, 2.1]) {
+        const p = onScreen(garden.house.localToWorld(new THREE.Vector3(x, y, z)));
+        box.l = Math.min(box.l, p.x); box.r = Math.max(box.r, p.x); box.t = Math.min(box.t, p.y); box.b = Math.max(box.b, p.y);
+      }
+      return box;
+    },
     farHouse: () => onScreen(far.at(axis.copy(Y).applyQuaternion(carry), 40)),
     moonSpot: (phase) => {
       const p = inGarden(moonAt(phase, side, now!.stage.ring)), r = (now!.stage.ball * R * focal(SPACE_FOV, full.h)) / camera.position.distanceTo(p);

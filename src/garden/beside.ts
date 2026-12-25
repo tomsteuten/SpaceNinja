@@ -48,6 +48,8 @@ export interface Earthside {
   /** In through the window: Earth rolls on to now, and the garden comes to meet us. */
   goIn(then: () => void): void;
   readonly goingIn: boolean;
+  /** How much of the house on the other side there is, 0 to 1. */
+  readonly other: number;
   /** How hard Earth is being held back, 0 to 1. */
   readonly held: number;
   /** Where the birthday is on the way round the Sun, and whether it has come. */
@@ -85,8 +87,9 @@ export function createEarthside(n: Needs): Earthside {
   const weight = { moon: 0, year: 0 }, was = { ...weight };
   const spinning = createHeavy(0), year = createHeavy(0);
   let turn = 0, phase = 0, pace = 0; // the Moon, and how fast it was going
-  let steps: Step[] = [], step = 0, goal = 0, guided = false, rounds = 0;
+  let steps: Step[] = [], step = 0, goal = 0, rounds = 0;
   let opened = 0, open = false, going: { from: number; by: number; k: number; then: () => void } | null = null;
+  let met = false, other = 0; // the house on the other side: there once Earth has been turned to morning and to bedtime
   let far = false, wobble = 9, frame = 0, crossings = 0, heavySaid = 0, idle = 0;
   let grip: { id: number; under: number | null; stamp: number; x: number; y: number; moved: number; on: boolean } | null = null;
 
@@ -116,7 +119,7 @@ export function createEarthside(n: Needs): Earthside {
   const stageNow = (): Stage => (from && k < 1 ? mixStage(from, stages[mode], smoothstep(k, 0, 1)) : stages[mode]);
   const scene = (time = 0): Beside => ({
     turn, time, stage: stageNow(), year: year.now, phase, moonness: weight.moon, yearness: weight.year,
-    trail: rounds ? 1 : year.now / TAU, wobble,
+    trail: rounds ? 1 : year.now / TAU, wobble, other,
   });
   /**
    * While the Moon is what is moved, the house is always where it is night and the Moon is up, as far as there is
@@ -149,10 +152,11 @@ export function createEarthside(n: Needs): Earthside {
     sound.chime(s.day !== false);
     if (mode === 'year') rounds++;
     step++;
-    if (s.counts) { guided = false; n.learned(mode); }
+    if (s.counts) n.learned(mode);
     const next = wanted();
     show(s.done(), next ? next.ask : { turn: 'The Sun is really much bigger, and very, very far away.', moon: 'The Moon is always there. We just see it from different sides.', year: 'And Earth spins 365 times on the way!' }[mode]);
     aim();
+    if (mode === 'turn' && !next && !met) { met = true; show(s.done(), 'Look, another house, on the other side! It is morning there. Tap it!', 'The Sun is really much bigger, and very, very far away.'); }
   };
 
   const heavy = (): Heavy | null => (mode === 'turn' ? spinning : mode === 'year' ? year : null);
@@ -176,6 +180,7 @@ export function createEarthside(n: Needs): Earthside {
     get open() { return open; },
     set open(to) { open = to; if (n.calm()) opened = Number(to); },
     get goingIn() { return !!going; },
+    get other() { return other; },
     get held() { return heavy()?.held ?? 0; },
     cake() {
       if (weight.year < 0.02) return null;
@@ -193,7 +198,7 @@ export function createEarthside(n: Needs): Earthside {
     },
     enter(first) {
       change('turn'); k = 1; weight.moon = weight.year = 0;
-      guided = first; going = null; api.open = true; spinning.set(turn); wobble = 9;
+      met = !first; if (first) other = 0; going = null; api.open = true; spinning.set(turn); wobble = 9;
       begin(first ? STEPS.turn() : []);
       if (first) show(steps[0]!.ask); else show('Here is Earth, and your house. Turn it, or choose a picture!');
     },
@@ -230,6 +235,7 @@ export function createEarthside(n: Needs): Earthside {
     },
 
     advance(dt) {
+      other = clamp(other + (met ? dt : -dt) / 1.2, 0, 1);
       wobble += dt; idle += grip ? -idle : dt;
       if (k < 1) {
         k = Math.min(1, k + dt / MIX);
@@ -322,7 +328,7 @@ export function createEarthside(n: Needs): Earthside {
       if (moved > 12 || e.type !== 'pointerup' || mode !== 'turn') return;
       // A tap on a house shows what it looks like there.
       const close = (p: { x: number; y: number }) => Math.hypot(p.x - e.clientX, p.y - e.clientY), there = close(nearby.farHouse()), here = close(nearby.house(turn));
-      if (on && !guided && Math.min(there, here) < 48) {
+      if (on && met && Math.min(there, here) < 48) {
         far = there < here;
         const day = isDay(turn) !== far;
         show(far ? day ? 'On the other side of Earth it is daytime. They play while you sleep!' : 'On the other side of Earth it is night. They are asleep, while you play!'

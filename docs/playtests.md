@@ -6,6 +6,13 @@ as understood, is in [the test that can fail](test-of-the-idea.md).
 
 ## The game since the restart
 
+### 25 December 2026: an assistant, watching silent frames of the turning Earth
+
+- The letting go, the turning and the Moon read rightly, north and south.
+- The house on the other side came into view in bright sunshine while the child's own slipped into the dark, and could be taken for it. It
+  comes after the first morning and bedtime now.
+- The child's house left the picture for a while, upright and sideways. It stays whole now. The Moon was very small on a phone; it is bigger.
+
 ### 25 December 2026: the owner, with the open map
 
 - Looks and feels great, but fails at the main thing, teaching why the Sun rises and sets: it feels as if the Sun goes

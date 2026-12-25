@@ -834,7 +834,7 @@ function start() {
     garden.update({ sunDir: close ? toSun : sunDirection(turn, home.lat, framing.sky, 1), lift: 1, altitude: close ? camera.position.distanceTo(EARTH_CENTRE) - EARTH_R : 1e6, time, grow: Math.max(1, grow), thrust: go, still, rocketOnly: !close, side });
     sound.update(1, 0, go * 0.6);
     renderer.render(garden.scene, camera);
-    if (close) nearby.houses(grow, toSun, turn);
+    if (close && earthside.other > 0) nearby.houses(grow * earthside.other, toSun, turn);
   };
 
   const draw = (dt = 0, fresh = false) => {
@@ -900,6 +900,7 @@ function start() {
       },
       /** The way the house goes over the picture as Earth is turned this much from where it is. */
       turning: (by: number) => { draw(); return Array.from({ length: 13 }, (_, i) => { const p = nearby.house(earthside.turn + (by * i) / 12); return [p.x, p.y]; }); },
+      box: () => { draw(); return nearby.houseBox(); },
       houses: () => { draw(); const a = nearby.house(earthside.turn), b = nearby.farHouse(); return { home: [a.x, a.y], far: [b.x, b.y] }; },
       /** Where a world is on the screen, for a test's finger. */
       find(id: string) {
