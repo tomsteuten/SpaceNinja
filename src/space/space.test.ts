@@ -8,8 +8,8 @@ import { landingPose } from './ground';
 import { LANDINGS } from './landings';
 import { EARTH_RADIUS, earthAt, earthLight, moonView, SUN_RADIUS, sunFromEarth } from './moon';
 import type { Body } from './system';
-import { between, eyeOf, FIRST, FOV, MAP_LOOK, mapShot, worldShot, type Room, type Shot } from './view';
-import { daySeconds, EARTH_DAY, mapSize, moonsOf, PLANETS, reach, shownSize, turnsInTwoYears, WORLDS, worldOf } from './worlds';
+import { between, clearOf, eyeOf, FIRST, firstView, FOV, MAP_LOOK, mapShot, worldShot, type Room, type Shot } from './view';
+import { daySeconds, EARTH_DAY, isNear, mapSize, moonsOf, PLANETS, reach, shownSize, WORLDS, worldOf, yearLine } from './worlds';
 
 const ROOMS: Room[] = [
   { width: 390, height: 844, clearHeight: 624, raise: 90 },
@@ -57,7 +57,14 @@ describe('the worlds', () => {
     expect(daySeconds(worldOf('venus').day)).toBeLessThan(0);
     expect(daySeconds(worldOf('uranus').day)).toBeLessThan(0);
     expect(daySeconds(worldOf('jupiter').day)).toBeLessThan(EARTH_DAY);
-    expect([...'mercury venus earth mars jupiter'.split(' ')].map((id) => turnsInTwoYears(worldOf(id)))).toEqual([8, 3, 2, 1, 0]);
+  });
+
+  it('have years said in birthdays, and true', () => {
+    expect(yearLine(worldOf('mercury'))).toContain('four birthdays');
+    expect(yearLine(worldOf('venus'))).toContain('sooner');
+    expect(yearLine(worldOf('mars'))).toContain('almost two years');
+    expect(yearLine(worldOf('jupiter'))).toContain('about 12 years');
+    expect(yearLine(worldOf('neptune'))).toContain('about 165 years');
   });
 
   it('never touch: moons clear their planet and rings, planets clear each other', () => {
@@ -95,9 +102,18 @@ describe('the camera in space', () => {
     }
   });
 
+  it('is never inside or behind the planet when it arrives beside a moon', () => {
+    for (const room of ROOMS) for (const w of WORLDS.filter((o) => o.parent)) for (let a = 0; a < 360; a += 5) {
+      const planet = bodyOf(w.parent!), moon = bodyOf(w.id), t = (a * Math.PI) / 180;
+      const lean = w.id === 'moon' ? 0 : (planet.world.lean * Math.PI) / 180, towards = ((planet.world.towards ?? 0) * Math.PI) / 180;
+      moon.position.set(Math.cos(t), 0, -Math.sin(t)).multiplyScalar(w.orbit * planet.radius).applyAxisAngle(new Vector3(Math.sin(towards), 0, -Math.cos(towards)), lean).add(planet.position);
+      expect(clearOf(planet, worldShot(moon, firstView(moon, planet, room), room)), `${w.id} at ${a}`).toBe(true);
+    }
+  });
+
   it('fits the whole system on every screen', () => {
     for (const room of ROOMS) {
-      const camera = lensFor(mapShot(MAP_LOOK, room), room);
+      const camera = lensFor(mapShot(MAP_LOOK, room, true), room);
       for (const w of PLANETS) {
         const at = bodyOf(w.id).position.clone().project(camera);
         expect(Math.abs(at.x), w.id).toBeLessThan(0.99);
@@ -106,9 +122,23 @@ describe('the camera in space', () => {
     }
   });
 
+  it('starts close in, with the near planets big enough for small fingers', () => {
+    expect(PLANETS.filter(isNear).map((w) => w.id)).toEqual(['sun', 'mercury', 'venus', 'earth', 'mars']);
+    for (const room of ROOMS) {
+      const shot = mapShot(MAP_LOOK, room, false), camera = lensFor(shot, room);
+      for (const w of PLANETS.filter(isNear)) {
+        const body = bodyOf(w.id), at = body.position.clone().project(camera);
+        const edge = new Vector3(mapSize(w) * 1000, 0, 0).applyQuaternion(shot.quaternion).add(body.position).project(camera);
+        expect((edge.x - at.x) * room.width, `${w.id} on ${room.width}`).toBeGreaterThan(38); // pixels across
+        expect(Math.abs(at.x), w.id).toBeLessThan(0.95);
+        expect(Math.abs(at.y) * room.height, w.id).toBeLessThan(room.clearHeight);
+      }
+    }
+  });
+
   it('flies between any two worlds without a jump', () => {
     const room = ROOMS[0]!;
-    const shots = [mapShot(MAP_LOOK, room), ...['earth', 'mars', 'saturn', 'eris', 'sun'].map((id) => worldShot(bodyOf(id), FIRST, room))];
+    const shots = [mapShot(MAP_LOOK, room, false), mapShot(MAP_LOOK, room, true), ...['earth', 'mars', 'saturn', 'eris', 'sun'].map((id) => worldShot(bodyOf(id), FIRST, room))];
     for (const a of shots) for (const b of shots) {
       let before = between(a, b, 0);
       for (let i = 1; i <= 300; i++) {
