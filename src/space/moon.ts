@@ -158,7 +158,7 @@ export function createMoon(maps: SkyMaps, home: Home): Ground {
   const sunDir = new THREE.Vector3(), light = new THREE.Vector3(), up = new THREE.Vector3(), across = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion();
 
   return {
-    scene, rocket: crew.rocket,
+    scene, rocket: crew.rocket, friends: crew.friends,
     sunAt: (turn, side, framing, out) => gardenSun(turn, LAT * side, moonView(framing).sky, out),
     update(o) {
       const { camera, framing, turn, side, time, still, ratio } = o, view = moonView(framing);

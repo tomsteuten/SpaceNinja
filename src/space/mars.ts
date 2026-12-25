@@ -126,7 +126,7 @@ export function createMars(maps: SkyMaps): Ground {
   const sunDir = skyUniforms.sunDir.value, aim = new THREE.Vector3();
 
   return {
-    scene, rocket: crew.rocket,
+    scene, rocket: crew.rocket, friends: [...crew.friends, { group: rover.group, voice: 'rover' }],
     sunAt: (turn, side, framing, out) => gardenSun(turn, LAT * side, framing.sky, out),
     update(o) {
       const { camera, framing, turn, side, time, still, ratio } = o, lat = LAT * side;

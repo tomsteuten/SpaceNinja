@@ -13,8 +13,8 @@ export function windowPicture(id: string): string {
   const { ground, sky } = LANDINGS[id]!.window;
   return `<svg class="window" viewBox="0 0 48 48" style="--sky:${sky}"><rect class="night" width="48" height="48"/><rect class="day" width="48" height="48"/>
     <g class="stars" fill="#fff"><circle cx="13" cy="15" r="1.9"/><circle cx="25" cy="9" r="1.5"/><circle cx="36" cy="18" r="1.9"/><circle cx="24" cy="21" r="1.2"/></g>
-    <g class="sun"><circle cx="24" cy="20" r="14" fill="#ffd24a" opacity=".4"/><circle cx="24" cy="20" r="10" fill="#ffd93b"/></g>
-    <circle class="land" cx="24" cy="60" r="31" fill="${ground}"/></svg>`;
+    <g class="sun"><circle cx="17" cy="21" r="14" fill="#ffd24a" opacity=".4"/><circle cx="17" cy="21" r="10" fill="#ffd93b"/></g>
+    <path class="land" d="M-2 34Q12 28 24 32T50 27V50H-2Z" fill="${ground}"/></svg>`;
 }
 
 export interface Windows {

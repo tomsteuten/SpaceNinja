@@ -285,6 +285,8 @@ function bubble(r: number): THREE.Mesh {
 /** How bright the glass of every helmet looks: 1 by day. */
 export const HELMET_LIGHT = { value: 1 };
 
+/** Somebody who answers a touch with a hop and a sound. */
+export interface Friend { group: THREE.Group; voice: 'dog' | 'child' | 'rover' }
 export interface DogModel { group: THREE.Group; tail: THREE.Group }
 
 export function makeDog(suited = false): DogModel {

@@ -25,11 +25,12 @@ import { deviceHome } from './homes';
 import { createGarden } from './garden';
 import { createSky, EARTH_CENTRE, loadMaps } from './sky';
 import { createSound } from './sound';
+import type { Friend } from './models';
 import { createHint, type Pointing } from './hint';
-import { allLit, askFor, HOME, isReady, loadMornings, nextAt, onMap, saveMornings, type Next, type Where } from './goal';
+import { allLit, askFor, HOME, isReady, GOALS, loadMornings, nextAt, onMap, saveMornings, type Next, type Where } from './goal';
 import { createWindows, windowPicture } from './windows';
 import { lineSeconds } from './voice';
-import { frameFor, pose, RIDE_SECONDS, rideRate, rideYaw, type Arrival } from './journey';
+import { frameFor, pose, RIDE_SECONDS, rideRate, rideReach, rideYaw, type Arrival } from './journey';
 import { EARTH_R, hourAngle, isDay, spaceToGarden, sunDirection, turnAt } from './turning';
 import { registerOffline } from '../session/offline';
 import { createSystem, mapUrl } from '../space/system';
@@ -57,7 +58,7 @@ const PULL = { every: 7, from: 0.6, to: 2.6, day: 1.3, dark: 0.26 };
 /** The first evening begins with the Sun a little past its highest, so there is a long way to pull it. */
 const FIRST_HOUR = 12.8, LATER_HOUR = 15.4;
 /** The hours the first night, a morning brought and the morning at home wait at while there are words about them. */
-const NIGHT_HOLDS = 19.3, MORNING_HOLDS = 11.5, HOME_HOLDS = 9;
+const NIGHT_HOLDS = 19.3, MORNING_HOLDS = 10.6, HOME_HOLDS = 9;
 /** Seconds of doing nothing before the hand has an idea: a look round, then where to go. */
 const IDEA = { look: 6, go: 12 };
 /** Where the Moon is on its way round when the rocket comes out, in its own seconds: beside Earth, and all in the picture. */
@@ -194,6 +195,11 @@ function start() {
   words.addEventListener('click', () => { sound.wake(); repeat(); });
   /** Where the child is, for what to touch next. */
   const where = (): Where => ({ place: landed() ? 'ground' : travel === 0 ? 'garden' : focus ? 'beside' : 'map', world: focus?.id, wants, far, lit, seen });
+  /** "It is still dark on the Moon and on Mars." */
+  const darkNow = () => {
+    const dark = GOALS.filter((id) => !lit.has(id)).map((id) => `on ${called(worldOf(id))}`);
+    return dark.length > 2 ? 'Some worlds are still in the dark.' : `It is dark ${dark.join(' and ')}.`;
+  };
   const ask = () => { const at = where(); return askFor(nextAt(at), at); };
   /** Ask for it again, after a wait or a touch somewhere else. */
   const remind = () => {
@@ -235,6 +241,7 @@ function start() {
     set('canback', started && !homing && (garden || space && (!!focus || far)));
     set('named', still && !ground);
     set('map', still && !focus);
+    set('riding', !!ride);
     fly.innerHTML = landing ? (focus!.id === HOME ? housePicture : astronautPicture) : rocketPicture;
     fly.setAttribute('aria-label', !landing ? 'Fly up to space' : focus!.id === HOME ? 'Fly home to the garden' : `Land on ${called(focus!)}`);
     for (const { button, world } of labels) button.hidden = focus ? world.parent !== focus.id : !onMap(world.id, far);
@@ -276,7 +283,7 @@ function start() {
     if (wants === 'night') show('Look, there is the Sun! Can you pull it down?');
     else if (wants) show('Your garden is still waiting for its morning. Can you pull the Sun up?');
     else if (!allLit(lit)) show('Some worlds are still in the dark. Let’s fly up! Press the rocket.');
-    else show('Every world has its morning! Press the rocket to fly anywhere.');
+    else show('You brought all the mornings! Press the rocket to fly anywhere.');
   };
   /** Back to the big play button. When every world has its morning, it can all be played again from there. */
   const stop = () => {
@@ -360,10 +367,10 @@ function start() {
       const ready = isReady(lit), left = nextAt(where());
       light();
       if (news) { sound.chime(true); lines.unshift(`You brought morning to ${called(worldOf(news))}! Look, its window is shining.`); }
-      if (ready) lines.splice(-1, 1, 'Now every world has its morning. Only your garden is waiting!', 'Let’s go home. Press the little house!');
+      if (ready) lines.splice(-1, 1, 'You brought all the mornings! Only your garden is still waiting.', 'Let’s go home. Press the little house!');
       else if (allLit(lit)) lines.splice(-1, 1, far ? 'So many worlds! Tap one to fly there.' : 'You can fly anywhere! Tap a world.');
       else if (left.soft) lines.splice(-1, 1, 'So many worlds! Tap one to fly there.');
-      else if (mapVisits === 1) lines.splice(-1, 0, 'Look at all the worlds! You can fly to any of them.', 'The little windows are still dark. Let’s bring them all a morning!');
+      else if (mapVisits === 1) lines.splice(-1, 0, 'Look at all the worlds! You can fly to any of them.', `${darkNow()} Let’s bring a morning!`);
       else if (left.world) lines.splice(-1, 1, `It is still dark on ${called(worldOf(left.world))}. ${ask()}`);
       if (!ready && !allLit(lit) && !left.soft) windows.wave();
       news = '';
@@ -480,7 +487,7 @@ function start() {
       if (last) { sawMorning(HOME); light(); windows.wave(); document.body.classList.add('finale'); }
       if (day === (wants === 'morning')) wants = null;
       dress();
-      if (last) show('Good morning! You brought a morning to every world!', '', 'The Sun stayed still. Every world turns round to meet it.', 'Now you can fly anywhere! Press the rocket.');
+      if (last) show('Good morning! Now your garden has its morning too!', '', 'The Sun stayed still. Every world turns round to meet it.', 'Now you can fly anywhere! Press the rocket.');
       else if (day) show('Good morning! The Sun did not move. Earth turned us back to it.', '', allLit(lit) ? ask() : 'Other worlds are still dark. Press the rocket!');
       else show('Night time! Where did the Sun go?', '', 'Let’s fly up and see! Press the rocket.');
     } else if (ride) {
@@ -495,6 +502,15 @@ function start() {
   /* --- Fingers --------------------------------------------------------------------------------- */
   const ray = new THREE.Raycaster();
   const point = new THREE.Vector2();
+  /** Whoever was touched last hops twice, so that touching them is answered. Added only while drawing. */
+  let hop: (Friend & { at: number }) | null = null;
+  const reach = new THREE.Box3();
+  const hopping = (scene: THREE.Scene) => {
+    const k = hop ? (time - hop.at) / 0.38 : 2, up = k < 2 ? Math.abs(Math.sin(Math.PI * k)) * (k < 1 ? 0.55 : 0.3) : 0;
+    if (hop) hop.group.position.y += up;
+    renderer.render(scene, camera);
+    if (hop) hop.group.position.y -= up;
+  };
   const grip = new Map<number, { x: number; y: number; at: number; moved: number }>();
   let pinch = 0, tapping = false;
   /** Where the Sun crosses the sky, a drag pulls it along. */
@@ -526,6 +542,8 @@ function start() {
 
   canvas.addEventListener('pointerdown', (e) => {
     sound.wake();
+    // Once it has been seen, the ride past Earth can be cut short.
+    if (ride && (mapVisits || lit.size)) { ride = null; goTo(null); return; }
     if (travel !== heading || dive !== diving || dawn || ride) return;
     quiet = 0; reminders = 0;
     grip.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, moved: 0 });
@@ -576,8 +594,11 @@ function start() {
     spin = looks.yaw = looks.pitch = 0;
     ray.setFromCamera(point.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
     if (underSky()) {
-      const { group } = (travel ? groundOf(focus!) : garden).rocket;
-      if (ray.intersectObject(group, true).length) press(); else remind();
+      const { rocket, friends } = travel ? groundOf(focus!) : garden;
+      const friend = friends.find(({ group }) => group.visible && ray.ray.intersectsBox(reach.setFromObject(group)));
+      if (ray.intersectObject(rocket.group, true).length) press();
+      else if (friend) { hop = { ...friend, at: time }; sound.hello(friend.voice); }
+      else remind();
       return;
     }
     // The camera is left in the garden's frame after drawing; worlds are found in their own.
@@ -614,6 +635,8 @@ function start() {
     (travel ? groundOf(focus!).sunAt(at, side, framing, spot) : spot.copy(sunDirection(at, home.lat, framing.sky, 0))).multiplyScalar(1000).add(camera.position).project(camera);
     return { x: ((spot.x + 1) / 2) * innerWidth, y: ((1 - spot.y) / 2) * innerHeight };
   };
+  /** Away from the edge, where a phone takes a drag to mean "go back". */
+  const clear = ({ x, y }: { x: number; y: number }) => ({ x: clamp(x, 52, innerWidth - 52), y });
   /** What to point at now, if anything: the next thing to touch once it has been asked for, or after a wait an idea. */
   const pointing = (): Pointing['at'] | null => {
     if (!started) return 'start';
@@ -630,7 +653,7 @@ function start() {
       const now = nowThere(), day = isDay(now), h = hourAngle(now), base = now - h;
       // Down to where it sets, or up from where it will rise.
       const from = day ? now : base + (h > 0 ? Math.PI * 2 : 0) + turnAt(6), to = day ? base + turnAt(18) : from + turnAt(9.6) - turnAt(6);
-      hint.point({ at, held, day, path: Array.from({ length: 25 }, (_, i) => sunSpot(lerp(from, to, i / 24))) });
+      hint.point({ at, held, day, path: Array.from({ length: 25 }, (_, i) => clear(sunSpot(lerp(from, to, i / 24)))) });
     } else if (at === 'world') hint.point({ at, held, ...worldSpot });
     else if (at === 'look') hint.point({ at, held, x: innerWidth / 2, y: innerHeight / 2 - room.raise, wide: innerWidth * 0.28 });
     else if (at) {
@@ -734,7 +757,9 @@ function start() {
     if (!travel) {
       if (!grip.size) {
         turnBy(pulled);
-        const drift = wants !== 'morning' && idle > 3 ? (Math.PI * 2) / GARDEN_DAY : 0;
+        // After the last morning the Sun waits where it can be seen, clear of the row of windows.
+        const waits = document.body.classList.contains('finale') && hourAngle(turn) >= turnAt(HOME_HOLDS) && hourAngle(turn) < 0;
+        const drift = wants !== 'morning' && idle > 3 && !waits ? (Math.PI * 2) / GARDEN_DAY : 0;
         spin = drift + (spin - drift) * Math.exp(-dt * 2.2);
         turnBy(spin * dt);
       }
@@ -751,7 +776,7 @@ function start() {
     if (ride) {
       ride.t += dt;
       turnBy(ride.rate * smoothstep(ride.t, 0, 1.2) * dt);
-      look.yaw = rideYaw(look.yaw, turn);
+      look.yaw = rideYaw(look.yaw, turn, rideReach(ride.t, !isDay(turn), isTall(room)));
       const said = !queue.length && !sound.talking && time - told > (sound.heard ? 0.8 : lineSeconds(body.textContent!));
       if (ride.t > RIDE_SECONDS && said) { ride = null; goTo(null); }
       return;
@@ -820,7 +845,7 @@ function start() {
     const ground = groundOf(focus!);
     const { sunHeight } = ground.update({ camera, framing, turn: landTurn, side, homeTurn: turn, down, thrust, time, still, ratio });
     lens(framing.groundFov, 0.3, 2600, 0);
-    renderer.render(ground.scene, camera);
+    hopping(ground.scene);
     sound.update(smoothstep(sunHeight, -0.1, 0.1), 0, thrust * 0.8);
     homePin.hidden = true;
     updateHint();
@@ -855,7 +880,7 @@ function start() {
       garden.update({ sunDir, lift: travel, altitude: p.altitude, time, grow: p.grow, thrust, still });
       sound.update(smoothstep(sunDir.y, -0.1, 0.1), 1 - smoothstep(travel, 0.05, 0.4), thrust);
       renderer.render(sky.scene, camera);
-      renderer.render(garden.scene, camera);
+      hopping(garden.scene);
     } else {
       const s = dive > 0 ? falling() : shot(), map = mapness(), go = dive > 0 ? smoothstep(dive, 0, AIR * 0.6) : flying();
       seeSystem(s);
@@ -931,7 +956,12 @@ function start() {
         for (let t = 0; t < seconds; t += 1 / 30) advance(1 / 30);
         draw(Math.min(seconds, 4)); // sizes ease in as they are drawn
       },
-      state: () => ({ started, wants, next: next && { ...next }, points: pointing(), ride: !!ride, turn, travel, heading, day: isDay(turn), focus: focus?.id ?? null, flying: !!flight, dive, landTurn, mornings: [...lit], far, look: { ...look }, words: body.textContent, name: title.textContent }),
+      state: () => ({ started, wants, next: next && { ...next }, points: pointing(), hop: hop?.voice ?? null, ride: !!ride, turn, travel, heading, day: isDay(turn), focus: focus?.id ?? null, flying: !!flight, dive, landTurn, mornings: [...lit], far, look: { ...look }, words: body.textContent, name: title.textContent }),
+      /** Where somebody is on the screen, for a test's finger. */
+      friend(who: Friend['voice']) {
+        reach.setFromObject((travel ? groundOf(focus!) : garden).friends.find((f) => f.voice === who)!.group).getCenter(spot).project(camera);
+        return [((spot.x + 1) / 2) * innerWidth, ((1 - spot.y) / 2) * innerHeight];
+      },
       /** Where a world is on the screen, for a test's finger. */
       find(id: string) {
         seeSystem(shot());

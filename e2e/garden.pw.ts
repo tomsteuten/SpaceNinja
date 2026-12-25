@@ -188,6 +188,12 @@ test('every world is open from the first look at the map, and every way back is 
   await page.getByRole('button', { name: 'Land on Mars' }).click();
   await run(page, 7);
   await settled(page, { dive: 1, mornings: [] });
+  // Whoever is touched answers, and is not talked over by what to do next.
+  const words = (await state(page)).words;
+  for (const who of ['rover', 'dog', 'child']) {
+    await page.mouse.click(...await page.evaluate((w) => (window as any).garden.friend(w), who) as [number, number]);
+    expect(await state(page)).toMatchObject({ hop: who, words, dive: 1 });
+  }
   await back.click();
   await run(page, 12);
   await settled(page, { focus: null, flying: false, dive: 0, mornings: [] });
@@ -226,8 +232,10 @@ test('every world is open from the first look at the map, and every way back is 
   expect(await state(page)).toMatchObject({ points: 'button', mornings: ['mars'] });
   await page.getByRole('button', { name: 'Fly up to space' }).click();
   await run(page, 10);
-  await settled(page, { travel: 1 });
-  await run(page, 25);
+  await settled(page, { travel: 1, ride: true });
+  await page.mouse.click(width / 2, height / 2); // seen before, so a touch goes straight on to the map
+  expect(await state(page)).toMatchObject({ ride: false });
+  await run(page, 6);
   await settled(page, { focus: null, flying: false });
   await expect.poll(async () => { await run(page, 2); return (await state(page)).points; }, { intervals: [60] }).toBe('world');
   expect((await state(page)).next.world).not.toBe('mars'); // its morning has been brought

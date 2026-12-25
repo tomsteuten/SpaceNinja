@@ -37,7 +37,11 @@ The flow below is the current design, with the reason for each choice, so that i
   A finished game can be played again from the start screen.
 - **The ride** (`rideRate`, `rideYaw` in `journey.ts`): on the way up, beside Earth, the house is seen carried round into the
   dark while the Sun stays put. It is the heart of the explanation, so it plays by itself, where every child sees it, and
-  has no button, so it is not one more stop.
+  has no button, so it is not one more stop. The camera comes round the night side until the Sun shows behind Earth
+  (`rideReach`), because "still shining, on the other side" was only words before (playtest). After the first time a touch
+  cuts it short.
+- **Touching somebody is answered** (`friends`, `hopping`): the dog, the child and the rover hop and make a sound. Before,
+  every touch on the ground but one got "Pull the Sun up!", which teaches that touching is pointless (playtest).
 - **Shown, not told** (`hint.ts`): a dotted path with an arrow for the Sun, and a hand that really pulls it, so
   a child who only watches gets there too. The same in the garden, on Mars and on the Moon. The hand still
   moves with reduced motion, because it is the instruction. Pulling the Sun down or up works as well as along.

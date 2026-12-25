@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { EARTH_R } from './turning';
 import {
-  makeBush, makeChild, makeCloud, makeDog, makeFence, makeHouse, makeRocket, makeTree, randomiser,
+  makeBush, makeChild, makeCloud, makeDog, makeFence, makeHouse, makeRocket, makeTree, randomiser, type Friend,
   type RocketModel,
 } from './models';
 
@@ -42,6 +42,7 @@ export interface Garden {
   scene: THREE.Scene;
   plot: THREE.Group;
   rocket: RocketModel;
+  friends: Friend[];
   update(light: GardenLight): void;
 }
 
@@ -290,6 +291,7 @@ export function createGarden(): Garden {
 
   return {
     scene, plot, rocket,
+    friends: [{ group: dog.group, voice: 'dog' }, { group: child.group, voice: 'child' }],
     update({ sunDir, lift, altitude, time: now, grow, thrust, still, rocketOnly = false }) {
       const e = rocketOnly ? 0.5 : sunDir.y;
       plot.visible = !rocketOnly;

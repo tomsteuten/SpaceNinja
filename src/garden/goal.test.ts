@@ -3,7 +3,7 @@ import { LANDINGS } from '../space/landings';
 import { morningHours, morningLine, WORLDS, worldOf } from '../space/worlds';
 import { allLit, askFor, GOALS, HOME, nextAt, onMap, readMornings, type Where } from './goal';
 import { pulled } from './hint';
-import { RIDE_SECONDS, rideRate, rideYaw } from './journey';
+import { RIDE_SECONDS, rideRate, rideReach, rideYaw } from './journey';
 import { hourAngle, turnAt } from './turning';
 import { pickVoice } from './voice';
 
@@ -101,6 +101,20 @@ describe('the ride past Earth on the way up', () => {
       expect(degrees).toBeLessThan(18);
       const end = Math.abs(hourAngle(turn + rate * RIDE_SECONDS) * 180) / Math.PI;
       if (hour >= 14 && hour <= 22) expect(end, `from ${hour}`).toBeGreaterThan(115);
+    }
+  });
+  it('comes round the night side until the Sun shows behind Earth', () => {
+    for (const tall of [true, false]) {
+      let yaw = 72, turn = turnAt(19.3);
+      const rate = rideRate(turn);
+      for (let t = 0; t < RIDE_SECONDS; t += 1 / 30) {
+        turn += rate / 30;
+        const next = rideYaw(yaw, turn, rideReach(t, true, tall));
+        expect(Math.abs(next - yaw)).toBeLessThan(1.5); // a swing, not a jump
+        yaw = next;
+      }
+      // At 180 the Sun is straight behind Earth. It is 18 degrees wide from its middle; the view, 10 or 24.
+      expect(180 - yaw).toBeLessThan(tall ? 20 : 34);
     }
   });
   it('keeps the house in the picture', () => {

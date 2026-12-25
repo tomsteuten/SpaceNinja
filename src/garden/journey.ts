@@ -111,6 +111,7 @@ const tilted = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1
 
 /** The least time spent beside Earth on the way up, in seconds. */
 export const RIDE_SECONDS = 8;
+const RIDE_REACH = 55;
 /**
  * On the way up the child sees why it got dark: beside Earth, the house is carried round into the night
  * while the Sun stays where it is. How fast Earth turns for that, in radians a second: enough to get the
@@ -121,7 +122,14 @@ export function rideRate(turn: number): number {
   return left < 0 ? 12 * DEG2RAD : Math.min(17 * DEG2RAD, Math.max(4.5 * DEG2RAD, left / RIDE_SECONDS));
 }
 /** Which side to watch from, in degrees, so that the house is in the picture as it goes round. */
-export function rideYaw(yaw: number, turn: number, reach = 55): number {
+export function rideYaw(yaw: number, turn: number, reach = RIDE_REACH): number {
   const off = THREE.MathUtils.euclideanModulo(hourAngle(turn) / DEG2RAD - yaw + 180, 360) - 180;
   return yaw + off - THREE.MathUtils.clamp(off, -reach, reach);
 }
+/**
+ * How far behind the house the camera may fall, `t` seconds into the ride. In the dark it draws in, which
+ * brings us right round the night side until the Sun shows past Earth's edge: "still shining, on the other
+ * side" is then something to see. A tall screen is narrow, so there it has to come nearly behind.
+ */
+export const rideReach = (t: number, night: boolean, tall: boolean) =>
+  night ? THREE.MathUtils.lerp(RIDE_REACH, tall ? 0 : 12, THREE.MathUtils.smoothstep(t, 1, RIDE_SECONDS - 1)) : RIDE_REACH;
