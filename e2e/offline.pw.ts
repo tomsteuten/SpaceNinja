@@ -22,7 +22,7 @@ test('installed adventure reloads offline and an active adventure defers a contr
   page.on('requestfailed', (request) => {
     if (request.failure()?.errorText !== 'net::ERR_ABORTED') failed.push(`${request.method()} ${request.url()}`);
   });
-  await page.goto('/');
+  await page.goto('/classic.html');
   await page.getByRole('button', { name: 'Start playing', exact: true }).click();
   await expect(page.locator('#boot')).toBeHidden();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker?.controller))).toBe(true);

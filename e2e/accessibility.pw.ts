@@ -1,7 +1,7 @@
 import { test, expect, attachShot } from './fixtures';
 
 test('the grown-ups panel keeps keyboard focus with a clear escape route', async ({ page }, info) => {
-  await page.goto('/?grownups');
+  await page.goto('/classic.html?grownups');
   const grownups = page.getByRole('dialog', { name: 'Grown-ups settings' });
   await expect(grownups).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start playing' })).toBeFocused();
@@ -14,7 +14,7 @@ test('the grown-ups panel keeps keyboard focus with a clear escape route', async
 test('the Space map works from a keyboard or TV remote: Tab order, Left/Right pages, Enter flies', async ({ page }) => {
   const snapshot = () => page.evaluate(() => (window as any).spaceNinjaSnapshot());
   await page.addInitScript(() => localStorage.setItem('spaceninja.grownups.v1', 'yes'));
-  await page.goto('/?fast');
+  await page.goto('/classic.html?fast');
   await expect(page.locator('.space-map')).toBeVisible();
   const previous = page.getByRole('button', { name: 'Previous worlds: Sun', exact: true });
   const next = page.getByRole('button', { name: 'Next worlds: Saturn', exact: true });

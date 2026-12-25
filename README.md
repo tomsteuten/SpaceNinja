@@ -1,5 +1,9 @@
 # Space Ninja
 
+The front page is the new game, about why the Sun rises and sets: a garden, a blast-off, the solar
+system, and sunrises on other worlds (see AGENTS.md). Everything below describes the older game, kept
+at `classic.html`.
+
 A gentle 3D space explorer for young children (roughly ages 5–8). Five destinations so
 far: the Sun, Earth, the Moon, Mars, and Saturn.
 
@@ -212,7 +216,8 @@ later without touching the flight or UI code.
 ## Structure
 
 ```
-index.html               boot markup + inline loading/error/crash state
+index.html               the new game: garden and solar system (see AGENTS.md)
+classic.html             the older game: boot markup + inline loading/error/crash state
 sw/                      service worker (offline): sw.js template + build.ts, built into dist/
 public/manifest.webmanifest  web app manifest — installable, runs standalone
 public/icons/            home-screen icons (icon.svg is the source; PNGs render from it)

@@ -16,7 +16,7 @@ function serviceWorker(): Plugin {
   return {
     name: 'spaceninja:service-worker',
     apply: 'build',
-    // After Vite's own HTML plugin has emitted index.html, so it is in the bundle here.
+    // After Vite's own HTML plugin has emitted the pages, so they are in the bundle here.
     enforce: 'post',
     generateBundle(_options, bundle) {
       const built = Object.values(bundle)
@@ -31,8 +31,10 @@ function serviceWorker(): Plugin {
       textures.push(...readdirSync('public/assets/discoveries/thumbs').map((name) => 'assets/discoveries/thumbs/' + name));
 
       const fingerprints: Record<string, Uint8Array | string> = {};
-      const index = bundle['index.html'];
-      if (index?.type === 'asset') fingerprints['index.html'] = index.source;
+      for (const page of ['index.html', 'classic.html']) {
+        const html = bundle[page];
+        if (html?.type === 'asset') fingerprints[page] = html.source;
+      }
       fingerprints['manifest.webmanifest'] = readFileSync('public/manifest.webmanifest');
       for (const icon of icons) fingerprints[icon] = readFileSync(join('public', icon));
 
@@ -66,8 +68,8 @@ export default defineConfig({
   build: {
     target: 'es2020',
     sourcemap: true,
-    // Two pages: the original game, and the garden (`garden.html`) that is meant to replace it.
-    rolldownOptions: { input: ['index.html', 'garden.html'] },
+    // Two pages: the game, and the older one it replaced (`classic.html`).
+    rolldownOptions: { input: ['index.html', 'classic.html'] },
     // One chunk is fine here: it is almost entirely three.js, which every frame needs.
     chunkSizeWarningLimit: 800,
   },

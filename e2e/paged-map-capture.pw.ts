@@ -17,7 +17,7 @@ async function open(page: Page, visited: string[]) {
     localStorage.setItem('spaceninja.grownups.v1', 'yes');
     if (seen.length) localStorage.setItem('spaceninja.progress.v1', JSON.stringify({ visited: seen, discoveries: [], stickers: [] }));
   }, visited);
-  await page.goto('/?fast');
+  await page.goto('/classic.html?fast');
   await expect(page.locator('.space-map')).toBeVisible();
 }
 

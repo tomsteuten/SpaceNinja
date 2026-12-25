@@ -8,7 +8,7 @@
  *
  * Two caches separate the versioned shell from stable media:
  *
- * - The *shell* — index.html, the bundle, the manifest, the icons — is precached at
+ * - The *shell* — both pages, the bundle, the manifest, the icons — is precached at
  *   install and served cache-first forever after. Its cache is named after the build, and
  *   a new build's worker deletes the old one on activation. An update therefore arrives
  *   whole, on the launch after the one that fetched it, and never as a new index.html
@@ -84,15 +84,16 @@ self.addEventListener('fetch', (event) => {
     // receive the game's HTML with module/asset URLs relative to the wrong directory.
     const path = new URL(request.url).pathname;
     const scope = new URL(self.registration.scope).pathname;
-    if (path === scope || path === scope + 'index.html') event.respondWith(shell(request));
+    if (path === scope || path === scope + 'index.html') event.respondWith(shell(request, 'index.html'));
+    else if (path === scope + 'classic.html') event.respondWith(shell(request, 'classic.html'));
   } else {
     event.respondWith(resource(request));
   }
 });
 
-/** The game root, including query routes such as `?grownups` and `?voices`. */
-async function shell(request) {
-  const cached = await caches.match(new URL('index.html', self.registration.scope).href, {
+/** The game, or the older one with its query routes such as `?grownups` and `?voices`. */
+async function shell(request, page) {
+  const cached = await caches.match(new URL(page, self.registration.scope).href, {
     cacheName: SHELL_CACHE,
   });
   return cached ?? fetch(request);

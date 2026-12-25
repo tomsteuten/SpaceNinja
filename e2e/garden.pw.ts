@@ -1,5 +1,5 @@
 /*
- * The garden (garden.html): the Sun only goes forward, the rocket climbs, worlds can be visited, and
+ * The garden (the front page): the Sun only goes forward, the rocket climbs, worlds can be visited, and
  * the garden is still there. One pass with real pointer input; the maths is covered in
  * src/garden/garden.test.ts and src/space/space.test.ts.
  */
@@ -26,7 +26,7 @@ async function drag(page: Page, from: [number, number], to: [number, number]) {
 }
 
 test('night falls, the rocket climbs, worlds are visited and the garden is still there', async ({ page }) => {
-  await page.goto('/garden.html');
+  await page.goto('/');
   await expect(page.locator('#cover')).toHaveClass(/away/);
   const { width, height } = page.viewportSize()!;
   await run(page, 0.1);
@@ -125,4 +125,14 @@ test('night falls, the rocket climbs, worlds are visited and the garden is still
   await settled(page, { travel: 0, heading: 0 });
   await run(page, 6);
   await settled(page, { day: true, mornings: ['mars', 'moon', 'earth'] });
+});
+
+test('the front page opens again with no signal', async ({ page, context }) => {
+  await page.goto('/');
+  await expect(page.locator('#cover')).toHaveClass(/away/);
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker?.controller))).toBe(true);
+  await context.setOffline(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#cover')).toHaveClass(/away/);
+  await expect(page.getByRole('button', { name: 'Fly up to space' })).toBeVisible();
 });

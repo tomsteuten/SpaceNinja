@@ -35,7 +35,11 @@ export function registerOffline(canReloadNow: () => boolean) {
 
   // The shell itself stays cache-first and atomic, but the update check for the tiny
   // worker script must reach Pages rather than an HTTP cache holding yesterday's build.
-  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch((error: unknown) => {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((registration) => {
+    // Registering a worker that is already there does not look for a newer one, and the
+    // browser's own look waits until the old worker has gone idle.
+    if (hadController) return registration.update();
+  }).catch((error: unknown) => {
     console.warn('[offline] not available', error);
   });
 }
