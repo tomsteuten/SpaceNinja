@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { FAR_ROOF } from './farHouse';
 import { EARTH_R } from './turning';
 import {
   makeBush, makeChild, makeCloud, makeDog, makeFence, makeHouse, makeRocket, makeTree, randomiser, type Friend,
@@ -36,6 +37,14 @@ export interface GardenLight {
   still: boolean;
   /** Away from Earth only the rocket is drawn, always in sunshine. */
   rocketOnly?: boolean;
+  /** 1 in the north; -1 has the garden the other way round, so that the house never stands in front of the sunset. */
+  side: 1 | -1;
+  /** Shadows cost a second drawing of everything, so the little window does without. */
+  shadows?: boolean;
+  /** The garden of the house on the other side of Earth. */
+  far?: boolean;
+  /** Height of the rocket off its pad, for the smoke under it. */
+  rise?: number;
 }
 
 export interface Garden {
@@ -281,6 +290,14 @@ export function createGarden(): Garden {
   beacon.scale.setScalar(11);
   plot.add(beacon);
 
+  const roofs = house.roof.map((m) => m.color.clone()), blue = new THREE.Color(FAR_ROOF);
+  // What the rocket leaves behind when it goes.
+  const puffs = Array.from({ length: 34 }, (_, i) => {
+    const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: softMap(), transparent: true, opacity: 0, depthWrite: false, rotation: i, fog: false }));
+    scene.add(puff);
+    return { puff, angle: i * 2.4, pace: 0.55 + ((i * 7) % 10) * 0.05 };
+  });
+
   const day = { sky: new THREE.Color(0x9cc8ff), ground: new THREE.Color(0x7d9a5a), fog: new THREE.Color(0xa9cbe8) };
   const dusk = { sky: new THREE.Color(0x9a83c9), ground: new THREE.Color(0x7a5a4e), fog: new THREE.Color(0xe39a6e) };
   const night = { sky: new THREE.Color(0x3a55a8), ground: new THREE.Color(0x1c2a4a), fog: new THREE.Color(0x0a1230) };
@@ -292,7 +309,7 @@ export function createGarden(): Garden {
   return {
     scene, plot, rocket,
     friends: [{ group: dog.group, voice: 'dog' }, { group: child.group, voice: 'child' }],
-    update({ sunDir, lift, altitude, time: now, grow, thrust, still, rocketOnly = false }) {
+    update({ sunDir, lift, altitude, time: now, grow, thrust, still, rocketOnly = false, side, shadows: cast = true, far = false, rise = 0 }) {
       const e = rocketOnly ? 0.5 : sunDir.y;
       plot.visible = !rocketOnly;
       const smooth = THREE.MathUtils.smoothstep;
@@ -301,7 +318,7 @@ export function createGarden(): Garden {
       sunlight.intensity = direct * 3.3;
       sunlight.position.copy(sunDir).multiplyScalar(45);
       const shadows = 1 - smooth(lift, 0.12, 0.3);
-      sunlight.castShadow = shadows > 0 && direct > 0;
+      sunlight.castShadow = cast && shadows > 0 && direct > 0;
       sunlight.shadow.intensity = shadows;
       sky.color.copy(blend('sky', dayness, lightness));
       sky.groundColor.copy(blend('ground', dayness, lightness));
@@ -334,7 +351,8 @@ export function createGarden(): Garden {
 
       // From space the house is the point of the picture, so it stands taller and fills its lawn.
       const away = smooth(lift, 0.4, 0.95);
-      plot.scale.set(grow, grow * (1 + 0.25 * away), grow);
+      plot.scale.set(grow * side, grow * (1 + 0.25 * away), grow);
+      house.roof.forEach((m, i) => { m.color.copy(roofs[i]!); if (far) m.color.lerp(blue, 0.9); });
       house.group.scale.setScalar(1 + 0.75 * away);
       house.group.position.x = -2.7 + 1.9 * away;
       for (const m of hull) m.emissiveIntensity = 0.5 * away * (1 - direct);
@@ -354,6 +372,16 @@ export function createGarden(): Garden {
         (p.material as THREE.MeshStandardMaterial).opacity = 0.42 * Math.sin(Math.PI * Math.min(1, k * 1.05)) * (1 - smooth(lift, 0.2, 0.5));
       });
 
+      const blown = thrust * (1 - smooth(rise, 14, 40)) * (1 - smooth(lift, 0, 0.05));
+      puffs.forEach(({ puff, angle, pace }, i) => {
+        puff.visible = blown > 0.01;
+        if (!puff.visible) return;
+        const k = ((still ? 0.4 : now * pace) + i / puffs.length) % 1, r = 0.4 + k * 5.5;
+        puff.position.set(ROCKET_SPOT.x * side + Math.cos(angle) * r, 0.35 + k * 2.2, ROCKET_SPOT.z + Math.sin(angle) * r);
+        puff.scale.setScalar(1.3 + k * 4);
+        puff.material.color.setRGB(1, 0.94, 0.88).multiplyScalar(0.45 + 0.55 * lightness);
+        puff.material.opacity = blown * 0.85 * Math.sin(Math.PI * Math.sqrt(k));
+      });
       rocket.flame.visible = thrust > 0.01;
       const flicker = still ? 1 : 0.88 + 0.12 * Math.sin(now * 47) + 0.08 * Math.sin(now * 31);
       rocket.flame.scale.set(0.8 + 0.2 * thrust, thrust * flicker * 1.15 + 0.001, 0.8 + 0.2 * thrust);
@@ -361,12 +389,14 @@ export function createGarden(): Garden {
   };
 }
 
-function glowMap(): THREE.Texture {
+let soft: THREE.Texture | undefined;
+const softMap = () => (soft ??= glowMap([[0, 0.8], [0.5, 0.35], [1, 0]]));
+function glowMap(stops = [[0, 0.9], [0.25, 0.35], [1, 0]]): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const g = canvas.getContext('2d')!;
   const fade = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  fade.addColorStop(0, 'rgba(255,255,255,.9)'); fade.addColorStop(0.25, 'rgba(255,255,255,.35)'); fade.addColorStop(1, 'rgba(255,255,255,0)');
+  for (const [at, light] of stops) fade.addColorStop(at!, `rgba(255,255,255,${light})`);
   g.fillStyle = fade;
   g.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(canvas);

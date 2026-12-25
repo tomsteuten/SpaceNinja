@@ -75,6 +75,8 @@ export interface System {
     dt: number; ratio: number; size: THREE.Vector2;
     /** The world visited, and the one being left. Every other planet is just a dot in the sky. */
     focus: string | null; leaving: string | null;
+    /** Where the Sun is drawn on the way to or from Earth, where it is shown nearer than it is on the map. */
+    sunAt?: { position: THREE.Vector3; radius: number } | null;
   }): void;
 }
 
@@ -314,7 +316,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
       return best;
     },
 
-    update({ camera, turn, map, few, farness, shown, time, moons, dt, ratio, size, focus, leaving }) {
+    update({ camera, turn, map, few, farness, shown, time, moons, dt, ratio, size, focus, leaving, sunAt = null }) {
       mapped = map > 0.5;
       const near = focus ? made.get(focus)!.world : null;
       const familyOf = (id: string | null) => (id ? made.get(id)!.world.parent ?? id : null);
@@ -336,7 +338,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
         body.radius = lerp(shownSize(w), w.parent && w.id !== 'moon' ? shownSize(w) : mapSize(w), map) * UNIT * Math.max(appear * there, 1e-4);
         body.group.visible = appear * there > 0.001 && !(few && !isNear(w));
         body.group.scale.setScalar(body.radius);
-        if (w.id === 'sun') { sun.group.scale.setScalar(body.radius); sun.group.rotation.y = time * 0.02; continue; }
+        if (w.id === 'sun') { sun.group.scale.setScalar(sunAt?.radius ?? body.radius); if (sunAt) sun.group.position.copy(sunAt.position); else sun.group.position.set(0, 0, 0); sun.group.rotation.y = time * 0.02; continue; }
         if (w.id === 'earth') { earth.uniforms.fill.value = map * 0.4; continue; }
 
         if (w.parent) {

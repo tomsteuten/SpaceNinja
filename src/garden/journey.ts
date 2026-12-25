@@ -22,12 +22,13 @@ export function frameFor(aspect: number): Framing {
   const tall = 1 - smoothstep(aspect, 0.8, 1.15);
   const groundFov = lerp(48, 62, tall);
   const half = Math.atan(Math.tan((groundFov / 2) * DEG2RAD) * aspect);
-  const pitch = lerp(4.5, 6, tall) * DEG2RAD;
+  // On a tall screen the ground is higher in the picture, which leaves room for Earth under the Sun later (letgo.ts).
+  const pitch = lerp(4.5, 1, tall) * DEG2RAD;
   // Step back on a narrow screen until the house and rocket both fit.
   const back = Math.max(16.5, lerp(7.4, 8.3, tall) / Math.tan(half));
   return {
     groundFov, spaceFov: 38, eye: new THREE.Vector3(0.9, 3.1, back), pitch,
-    sky: { side: half * lerp(0.76, 0.9, tall), top: Math.min(0.62, ((groundFov / 2) * DEG2RAD + pitch) * 0.72) },
+    sky: { side: half * lerp(0.76, 0.72, tall), top: Math.min(0.62, ((groundFov / 2) * DEG2RAD + pitch) * 0.72) },
   };
 }
 

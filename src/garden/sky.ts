@@ -381,7 +381,7 @@ export function createSky(home: Home, maps: SkyMaps): Sky {
   stars.group.matrixAutoUpdate = false;
   scene.add(earth.globe, earth.air, stars.group);
   // Added to the garden's scene, not this one, so hills, trees and Earth's edge hide it properly.
-  const sun = createSun(maps);
+  const sun = createSun(maps), wide = new THREE.Vector3();
 
   return {
     scene, sun: sun.group,
@@ -402,7 +402,8 @@ export function createSky(home: Home, maps: SkyMaps): Sky {
       const high = THREE.MathUtils.smoothstep(altitude, 90, 500);
       const seen = Math.max(dark, high);
       stars.set(seen, time, pixelRatio);
-      stars.group.matrix.copy(turn).setPosition(camera.position);
+      // Always behind everything, however far off the camera is.
+      stars.group.matrix.copy(turn).scale(wide.setScalar(Math.max(1, altitude / 9000))).setPosition(camera.position);
 
       sun.group.position.copy(sunPosition);
       sun.group.scale.setScalar(sunRadius);
