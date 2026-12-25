@@ -58,7 +58,7 @@ const IGNITION = 1, TOUCHDOWN = 2.4;
 /** When the first trip begins, and how long before evening a later one may be for time to run on to it. */
 const FIRST_TRIP = turnAt(15.2), SOON = 72 * DEG2RAD;
 /** How fast the garden turns as the Sun sinks, and while the camera is leaving, in radians a second. */
-const LEAVE_SECONDS = 7;
+const LEAVE_SECONDS = 5.5;
 /** A landing or take-off, in seconds, and how much of it is spent in space before the ground. */
 const DIVE_SECONDS = 6, AIR = 0.4;
 /** The hand's show, in seconds. */
@@ -159,7 +159,8 @@ function start() {
     learned: (mode) => { lit.add(mode); savePictures(lit); dress(); },
   });
   /** The first trip begins in the afternoon, so that the Sun is there to be watched. After that it is the time it really is. */
-  const opening = () => (lit.has('turn') ? turnNow(clock(), home) : FIRST_TRIP);
+  let made = false; // the garden is at that afternoon, not at the real time
+  const opening = () => { made = !lit.has('turn'); return made ? FIRST_TRIP : turnNow(clock(), home); };
   earthside.turn = opening();
 
   const resize = () => {
@@ -322,7 +323,7 @@ function start() {
     if (place !== 'garden' || rocketDown > 0) return;
     sound.wake();
     // Home again before Earth was ever turned: from the afternoon, as at first.
-    if (!lit.has('turn') && euclideanModulo(LET_GO - earthside.turn, TAU) > SOON) { cut(() => { earthside.turn = FIRST_TRIP; launch(); }); return; }
+    if (!lit.has('turn') && euclideanModulo(LET_GO - earthside.turn, TAU) > SOON) { cut(() => { earthside.turn = opening(); launch(); }); return; }
     sound.hush();
     place = 'blast';
     gone = 0;
@@ -374,6 +375,7 @@ function start() {
     show('Home we go, to the time it really is!');
     const inside = () => {
       place = 'garden';
+      made = false;
       idle = 0;
       rocketDown = calm.matches ? 0 : TOUCHDOWN;
       const day = isDay(earthside.turn), up = Math.cos(earthside.turn - moonPhase(clock())) > 0.1 && moonHeight(clock(), home) > 8 * DEG2RAD;
@@ -629,10 +631,11 @@ function start() {
   const pointing = (): Pointing['at'] | 'friend' | null => {
     if (!started) return 'start';
     if (!next || queue.length) return null;
-    if (next.touch === 'picture') return idle > 5 ? 'picture' : null; // it glows already
+    if (next.touch === 'picture') return idle > 5 && quiet > 5 ? 'picture' : null; // it glows already
     if (next.touch === 'path') return earthside.pointing() && 'path'; // not while one picture turns into the next
     if (!next.soft) return next.touch;
     if (place === 'space' && focus && !landed() && !looked && idle > IDEA.look && idle < IDEA.go) return 'look';
+    if (next.touch === 'map' && quiet < 5) return null; // the hand comes where the words were
     return idle > (landed() && !morning ? 1 : IDEA.go) ? next.touch : null;
   };
   let worldSpot = { x: 0, y: 0, r: 0 };
@@ -811,7 +814,7 @@ function start() {
     const rise = place === 'blast' ? (up <= 0 ? Math.sin(time * 70) * 0.012 : 4.6 * up * up) : place === 'leave' ? 1e4 : rocketDown > 0 ? 17 * (rocketDown / TOUCHDOWN) ** 1.7 : 0;
     // The roar goes on after the rocket is out of sight, and dies away as the Sun sinks.
     const thrust = place === 'blast' ? (up <= 0 ? 0.35 + 0.65 * (gone / IGNITION) : 1 - smoothstep(up, 2.4, 5)) : rocketDown > 0 ? smoothstep(rocketDown, 0, 0.3) : 0;
-    const o = { turn, time, rocket: rise > 90 ? null : rise, thrust, shake: place === 'blast' ? 1 - smoothstep(rise, 5, 45) : 0, wobble, moon: lit.has('turn') && moonHeight(clock(), home) < 0 ? null : { phase: moonPhase(clock()), big: false } }; // one that has really set is not there
+    const o = { turn, time, rocket: rise > 90 ? null : rise, thrust, shake: place === 'blast' ? 1 - smoothstep(rise, 5, 45) : 0, wobble, moon: !made && moonHeight(clock(), home) < 0 ? null : { phase: moonPhase(clock()), big: false } }; // one that has really set is not there
     if (place === 'leave') nearby.leaving(calm.matches ? 0 : Math.min(1, gone / LEAVE_SECONDS), o, earthside.stage);
     else nearby.ground(size.x, size.y, o, () => hopping(garden.scene));
     const near = place === 'leave' ? 1 - smoothstep(gone / LEAVE_SECONDS, 0.05, 0.4) : 1;

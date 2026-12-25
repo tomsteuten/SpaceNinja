@@ -120,3 +120,47 @@ South side up for Sydney. The honest new Moon. Tapping anything without harm.
 Real children. A real phone: speed, touch, sound. The voice was not heard. Viewers saw stills, so movement may be plainer to a real eye, and as adults of a kind they
 knew astronomy: a child would do worse at guessing, perhaps better at seeing. They could have seen the project's folder name. The Moon and the year were filmed only in London.
 Landings and the far worlds were not tested, nor a tablet.
+
+# Round two
+
+Build b4155e9 of `claude/elegant-newton-2wirvw`. **Garden to space passes, in London and in Sydney.** Four new viewers, two a film, asked the same
+question. The films run from pressing the rocket to the first frame with the hand (45 frames, two a second, words hidden).
+
+| Part | Mark | Why |
+|---|---|---|
+| Garden to space, London | **Pass** | Both: Earth turns and carries the house into the dark; the Sun stays |
+| Garden to space, Sydney | **Pass** | The same, both |
+| Sun after letting go | Pass | Does not shift. From there on nothing covers it. Before that the rocket or a cloud covers part of it, never all |
+
+London:
+- "The Earth turns and carries the house anticlockwise ... further into the dark side." "The message I got: the sun doesn't go down; the Earth turns the house away from it."
+- "From the ground the sun seems to move, and from space it is the Earth that turns."
+- Unsure: "The turn is slow and fairly small ... and the sunset in the panel is much more eye-catching, so the turn could be missed."
+
+Sydney:
+- "The sun stays put, the Earth turns, and night comes because the house is carried round to the side facing away from the sun."
+- "Night comes because the Earth turns and carries the house away from the sun's light, not because the sun moves."
+- Unsure: "With the cottage covered, I might have missed the spin." "At a glance it could look as if the house is sliding over a still globe."
+
+Nobody went wrong at any frame. The weak stretch is 28 to 41: the house shows the turn, and the land under it hardly seems to move.
+The going up (10 to 23) was read as the camera, which is now true. One London viewer found it "less clear" there which was moving.
+These viewers are AI, saw stills and know astronomy. This is not yet proof that it teaches a child.
+
+## Points 2 to 7
+
+| | | What I saw |
+|---|---|---|
+| 2 | Fixed | 25 December, untouched: hand, Moon and arrow all go the same way, to tonight's Moon |
+| 3 | Fixed | London 21 June 21:00 and New York 14 December 14:30: the lit side now faces the Sun. The grey disc by day has gone too |
+| 4 | Words fixed, **picture not** | The line was never false in any hour of 2026, in all five cities. But London, 20 August 00:20, still draws the Moon in the sky though it has set |
+| 5 | Fixed | Untouched: "Earth turned your house to the Sun." After a drag: "You turned your house to the Sun." |
+| 6 | Fixed | The window shuts for about two seconds and opens at night again. No bright day |
+| 7 | Hand fixed, **new fault** | The hand is clear of the words. But the words moved up to make room, and now cover the Moon at the bottom of its ring while saying "The Moon is always there". 390x844, London, 25 December |
+
+## Other things seen
+
+- A quick drag past full says "A full Moon! Now we can see all of its sunny side" over a half Moon. Not tried in round one, so it may be old.
+- From the rocket to the first thing to touch is now about 22 seconds. It was about 15. The window can be pressed after about 13.
+- On a phone on its side the words touch the roof of the house just as "Now watch your house!" is said (London, 844x390).
+- Dragging, going home or turning the phone during the new turn broke nothing.
+- Not looked at again: the year, the map, landings, the voice, and the smaller points in the facts table of round one.

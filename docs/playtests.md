@@ -79,3 +79,6 @@ toy. The Sun line-up waits until after playtest 3.
 
 **Led to:** going up first and turning after, with the camera still; the hand and arrow sharing one direction; the Moon at home lit from
 where the Sun is; "Earth turned your house", not "you", when nobody touched it.
+
+**Round two,** four new viewers: passed in both places. "The sun doesn't go down; the Earth turns the house away from it." Weakest: the
+turn was "slow and fairly small", so it now goes further and faster.

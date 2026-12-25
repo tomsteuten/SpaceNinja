@@ -82,7 +82,7 @@ export function layoutFor(mode: Mode, w: number, h: number, lat: number): Layout
       for (out = Math.min(w / 2, (floor - pane.y - pane.h - 10) / 2); out > 40; out--) { l.earth.x = out + 24; l.earth.y = floor - out; if (Math.hypot(sun.x - l.earth.x, sun.y - l.earth.y) > out / round + sun.r + 12) break; }
     } else {
       const left = pane.x + pane.w + 16, right = sun.x - sun.r - 14;
-      out = Math.min((right - left) / (1 + 1 / round) , (h * (mode === 'turn' ? (short ? 0.3 : 0.33) : short ? 0.42 : 0.36)) * round);
+      out = Math.min((right - left) / (1 + 1 / round) , (h * (mode === 'turn' ? (short ? 0.275 : 0.33) : short ? 0.42 : 0.36)) * round);
       l.earth.x = Math.max(left + out, (left + right) / 2); l.earth.y = sun.y;
     }
     if (mode === 'turn') l.earth.r = out / round;
