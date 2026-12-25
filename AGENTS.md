@@ -21,18 +21,23 @@ rest of this file. The two share only the service worker (`sw/`, `src/session/of
 
 - **Time only goes forward** (owner, after playing it): the Sun crosses the garden by itself, a drag
   only hurries it, and nothing may ever run it backwards. In space a drag moves the camera, never time.
-- **One goal: a morning for every world** (owner: the first version "forced me to go back and forth"). Pull the Sun
-  down in the garden, blast off, and the map opens with every world free to visit. Each landing has a little window
-  on the map (`windows.ts`): night inside until its morning has been brought, then the Sun is up. When all are lit
-  the house at the end of the row shines, and the last flight is home, for morning in the garden.
-- **What glows never goes in a circle** (`goal.ts`). `nextAt` works out the one thing to touch from where the child
-  is, never stored; `goal.test.ts` follows it to the end, with landings that do not exist yet. It points and never
-  locks: any world can be tapped at any time. Something `soft` does not glow and is only pointed at after a wait:
-  the way back from a world with no landing, or an idea once all is done. Waiting is always safe.
-- Home is only the small house in the row, or on Earth itself, until every window is lit. Going early is fine, but that
-  morning does not count, so nothing is promised by it. A finished game can be played again from the start screen.
-- **The ride** (`rideRate`, `rideYaw` in `journey.ts`) is the heart of the explanation: on every way up, beside Earth, the
-  house is seen carried round into the dark while the Sun stays put. It has no button and goes on to the map by itself.
+The flow below is the current design, with the reason for each choice, so that it can be changed after the next playtest.
+
+- **One goal: a morning for every world.** The child pulls the Sun down in the garden, blasts off, and arrives at the map
+  with every world free to visit. Each landing has a little window on the map (`windows.ts`): night inside until its
+  morning has been brought, then the Sun is up. When all are lit the house at the end of the row shines, and the last
+  flight is home, for morning in the garden. Why: the guided trip before it "forced me to go back and forth" (owner),
+  and without a guide the game "felt a bit pointless". The windows show a child who cannot read what is done and left.
+- **What glows is worked out in one place** (`nextAt` in `goal.ts`), from where the child is and not from a stored step, so
+  wandering or reloading cannot leave it wrong. Why: the button that glowed beside Earth used to lead home again, round
+  in a circle. `goal.test.ts` follows the glow to the end, with landings that do not exist yet. It points and does not
+  lock. Something `soft` does not glow and is only pointed at after a wait, so exploring is not interrupted.
+- **Home** is the small house in the row, or on Earth itself, until every window is lit; a big button there pulled the child
+  home too early. Going early is allowed, but does not light the house, because that is what the last flight is for.
+  A finished game can be played again from the start screen.
+- **The ride** (`rideRate`, `rideYaw` in `journey.ts`): on the way up, beside Earth, the house is seen carried round into the
+  dark while the Sun stays put. It is the heart of the explanation, so it plays by itself, where every child sees it, and
+  has no button, so it is not one more stop.
 - **Shown, not told** (`hint.ts`): a dotted path with an arrow for the Sun, and a hand that really pulls it, so
   a child who only watches gets there too. The same in the garden, on Mars and on the Moon. The hand still
   moves with reduced motion, because it is the instruction. Pulling the Sun down or up works as well as along.
@@ -43,10 +48,10 @@ rest of this file. The two share only the service worker (`sw/`, `src/session/of
 - `src/space/worlds.ts` is the data (sizes, orbits, tilts, facts), `system.ts` the scene, `view.ts` the
   camera and flights, `maps/README.md` the map credits. `landings.ts` lists the worlds to land on, with
   their words; `mars.ts` and `moon.ts` are their ground scenes, on what `ground.ts` shares.
-- **The map is the middle of everything**: every trip comes back to it, never home. Tap a world, its name or its window
-  to go; the one arrow, always top left, comes back, as does zooming right out. It starts close, with the Sun, the four
-  nearest planets and our Moon drawn big; zooming out or the "More" planet shows the rest, and the arrow comes back
-  in. The big button is always the rocket: up, or land. Do not add another way to say any of these.
+- **The map is the middle**: trips come back to it, so there is one place to choose from. Tap a world, its name or its
+  window to go; the arrow, top left, comes back, as does zooming right out. It starts close, with the Sun, the four nearest
+  planets and our Moon drawn big enough for a small finger; zooming out or the "More" planet shows the rest. The big
+  button is what comes next where the child is: up, land, or on the last flight the house beside Earth.
 - Our Moon stands beside Earth on the close map (`MOON_ON_MAP`), not where its orbit has it, and goes to its orbit during
   the flight. On the map of every world there is no room for it, but its window is still in the row.
 - **A new landing** needs `land: true` in `worlds.ts`, an entry in `landings.ts` (its place there is the order it is

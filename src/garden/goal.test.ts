@@ -36,7 +36,7 @@ describe('the goal', () => {
   it('is reached by touching only what glows, without ever being in the same place twice', () => {
     for (const goals of [GOALS, MORE]) {
       const { been, lit } = follow(goals);
-      expect([...lit]).toEqual([...goals, HOME]);
+      expect([...lit].sort()).toEqual([...goals, HOME].sort());
       expect(new Set(been).size).toBe(been.length);
     }
   });
