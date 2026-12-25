@@ -4,6 +4,15 @@ How the game works today and the reason for each part, so that it can be changed
 the few things that stay are in [AGENTS.md](../AGENTS.md). "Owner" and "playtest" say where a reason came from
 ([playtests](playtests.md)).
 
+## Being changed: what the finger moves
+
+The owner played this version (25 December 2026): it looks and feels great, but does not teach why the Sun rises and
+sets, and feels as if the Sun goes round Earth. The likely reason is that the main thing a child does is pull the Sun across
+the sky, so the finger says the Sun moves, whatever the voice says. Next: Earth is what turns under the finger, its year
+round the Sun and the Moon's changing shape are shown too, and not every world needs a morning. The Sun may be moved in
+either direction, if that feels natural and what is seen is right. Guided freedom is fine. The parts below about pulling
+the Sun, about time, and about the one goal are open until that is done.
+
 ## The trip
 
 - **Time** goes forward by itself, slowly, and pulling the Sun hurries it. In space a drag moves the camera, so that one
@@ -83,7 +92,6 @@ the few things that stay are in [AGENTS.md](../AGENTS.md). "Owner" and "playtest
 
 ## Open questions
 
-- The child pulls the Sun while the voice says that it is Earth that turns. Does that confuse? Watch for it.
 - A few facts use numbers a five-year-old may not hold, such as 117 days.
 - Is it smooth on a real phone, above all on the Moon? Is the voice clear?
 

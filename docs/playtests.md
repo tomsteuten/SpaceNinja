@@ -5,6 +5,12 @@ Say who played: a test by an assistant finds places to get stuck, not whether it
 
 ## The game since the restart
 
+### 25 December 2026: the owner, with the open map
+
+- Looks and feels great, but fails at the main thing, teaching why the Sun rises and sets: it feels as if the Sun goes
+  round Earth. It should show how Earth really spins and goes round the Sun, and why the Moon looks the way it does. It does
+  not have to do that on every world. See "Being changed" in [the design](design.md).
+
 ### 25 December 2026: an assistant, played from pictures, on three screen sizes
 
 - Never stuck and never in a circle; the pictures alone led to the end.

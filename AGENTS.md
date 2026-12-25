@@ -1,14 +1,15 @@
 # Working on Space Ninja
 
 For any assistant or person picking this up cold; `CLAUDE.md` points here. A 3D game for a child of about five, who
-probably cannot read yet, about **why the Sun rises and sets**. A garden, a blast-off, then the solar system on real NASA
+probably cannot read yet, about **why the Sun rises and sets**, and why the Moon changes shape. A garden, a blast-off, then the solar system on real NASA
 and USGS maps. Vite, TypeScript, Three.js, no backend.
 
 ## What stays true
 
 Five things. If one seems to be in the way, ask the owner.
 
-1. **The Sun only goes forward.** Nothing runs time backwards, because the Sun never does. (Owner, after playing.)
+1. **It teaches its one thing.** After playing, a child should have the feeling that Earth is turning and the Sun is not
+   going round us. Looking good is not enough: judge a change by what somebody who only watched and played would believe.
 2. **What it shows is true.** Where something is squeezed or guessed, it does not mislead, and the game or the docs say so.
 3. **It works without reading,** and with the voice off: pictures and pointing are enough.
 4. **A child is never stuck.** There is always something to do next and a way back, from anywhere.
@@ -20,7 +21,7 @@ Five things. If one seems to be in the way, ask the owner.
 reason no longer holds or something works better. Then change the reason too, and any test that only pinned the old choice.
 
 - **What to add.** The game was restarted because it had grown toys in too many directions. Before adding something, ask
-  whether it helps a child see why the Sun rises and sets, or makes them want to look at another world. If neither, leave it.
+  whether it helps a child see how Earth, the Sun and the Moon really move, or makes them want to look at another world. If neither, leave it.
 - **Feedback is about what was played.** Fix that, and write down what happened and what was changed. Do not turn it into
   a ban: "the planets went too fast to tap" is about tapping, not a rule that planets may never move.
 - **Writing rules.** Prefer a reason to a "never". A rule nobody can give a reason for can go. Keep this file to one page.
