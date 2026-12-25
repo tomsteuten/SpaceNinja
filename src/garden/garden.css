@@ -23,6 +23,8 @@ button svg { width: 68%; height: 68%; display: block; }
 #words i svg { width: 100%; height: 100%; }
 #words .orbit { fill: none; stroke: #26304f33; stroke-width: 1.5; }
 #words g { animation: year linear infinite; }
+/* Room for the hand between the words and the pictures. */
+@media (max-aspect-ratio: 1/1) { #words { transition: translate .3s; } body.above #words { translate: 0 -56px; } }
 #words.pop { animation: pop .35s ease-out; }
 #fly { position: relative; pointer-events: auto; width: 92px; height: 92px; border-radius: 50%; box-shadow: 0 5px 0 #d6cfb8, 0 8px 22px #0b123066; transition: transform .12s; }
 #fly:active { transform: translateY(4px); }

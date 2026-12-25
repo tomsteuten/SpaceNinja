@@ -33,7 +33,11 @@ export function createHint(show: Show): Hint {
   let clock = 0, before = 0;
   const put = (el: HTMLElement, x: number, y: number, turn = '') => { el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) ${turn}`; };
   /** Fingertip at the point; the other way round near the left edge, so the hand stays in the picture. */
-  const reach = (x: number, y: number) => put(hand, x, y, x < 66 ? 'scaleX(-1)' : '');
+  const reach = (x: number, y: number) => {
+    // Low on an upright phone it comes from the side, or it would be over the words.
+    const low = innerHeight > innerWidth ? ease(y, innerHeight - 320, innerHeight - 255) : 0;
+    put(hand, x, y, low ? `rotate(${((x > innerWidth - 90 ? 90 : -90) * low).toFixed(1)}deg)` : x < 66 ? 'scaleX(-1)' : '');
+  };
 
   return {
     replay() { clock = before = 0; },

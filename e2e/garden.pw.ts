@@ -131,10 +131,16 @@ for (const zone of ['Europe/London', 'Australia/Sydney']) test.describe(zone, ()
       const b = await garden<{ l: number; t: number; r: number; b: number }>(page, 'box');
       expect(Math.min(b.l, b.t, width - b.r, height - b.b), what).toBeGreaterThan(-3);
     };
-    for (let i = 0; i < 10 && (await state(page)).place === 'leave'; i++) { await run(page, 0.9); await still('leaving'); await whole('leaving'); await page.waitForTimeout(50); }
+    // On the way up only the camera moves: Earth waits, or nobody can tell which of the two it is.
+    const waits = (await state(page)).turn;
+    for (let i = 0; i < 10 && (await state(page)).place === 'leave'; i++) { expect((await state(page)).turn).toBe(waits); await run(page, 0.9); await still('leaving'); await whole('leaving'); await page.waitForTimeout(50); }
     await until(page, { place: 'earth', mixing: false });
     await still('beside Earth');
     await whole('beside Earth');
+    // Then Earth turns by itself, from day into night, before anything is asked for.
+    expect((await state(page)).day).toBe(true);
+    for (let i = 0; i < 20 && !(await state(page)).points; i++) { await run(page, 0.9); await still('Earth turning'); await whole('Earth turning'); }
+    expect((await state(page)).day).toBe(false);
     const from = (await state(page)).turn;
     for (let i = 0; i < 4; i++) { const path = await garden<Spot[] | null>(page, 'path'); if (path) await drag(page, path); await run(page, 0.3); await still('turning Earth'); }
     expect((await state(page)).turn).toBeGreaterThan(from + 2);

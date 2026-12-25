@@ -6,9 +6,11 @@ the few things that stay are in [AGENTS.md](../AGENTS.md). "Owner" and "playtest
 
 ## The central moment
 
-- **The camera lets go of Earth.** The rocket goes, time runs on to the evening, and just before the Sun touches the ground
-  the camera stops being carried round: the Sun stops, and the garden tips away into the dark, in one shot, until Earth is a
-  ball with the house on it. Why: in the version before, the child pulled the Sun across the sky, and beside Earth the camera
+- **Up first, and then Earth turns.** The rocket goes, time runs on to the evening, and just before the Sun touches the ground
+  everything stops. The camera goes up, in one shot, until Earth is a ball with the house on it. Only when it is still does
+  Earth turn, by itself, and take the house into the dark, while the window shows the Sun set in the garden.
+  Why one at a time: when the camera pulled back while Earth turned, silent viewers took it all for the camera moving
+  ([blind test](blind-test-2026-12.md)). Why at all: in the version before, the child pulled the Sun across the sky, and beside Earth the camera
   followed the house, so what was seen was a Sun going round us, whatever the voice said (owner, December 2026).
 - **So: while Earth turns the camera may not turn with it.** Beside Earth nothing about the camera depends on `turn`
   (`letgo.ts`). The Sun stays at the place in the picture where it set, for turning and for the Moon. `clearSun` tips the view
@@ -31,7 +33,8 @@ the few things that stay are in [AGENTS.md](../AGENTS.md). "Owner" and "playtest
 - **Earth is a heavy ball that rolls one way** (`heavy.ts`): it can be pushed back some 80 degrees, harder and harder, and
   rolls on forward when let go. Letting it run back freely would show the Sun rising in the west; a dead stop feels broken.
 - **The Moon** may be taken either way, because looking for its shapes is a matter of here and there. Earth turns
-  underneath so that the house is always where it is night with the Moon up, and the window is never untrue. Growing,
+  underneath so that the house is always where it is night with the Moon up, and the window is never untrue. When that is a long way round
+  the window shuts meanwhile, or a whole day flashes by in it. Growing,
   the Moon is lit on the right in the north and on the left in the south. No shadow of Earth is drawn or named:
   few very young children think of it, so we must not plant it. Its last shape is tonight's real one (`tonight.ts`, no signal needed).
 - **The year** is a different picture, so it is not taken for the day: from far away, no window, no houses, a cake at the place
@@ -47,7 +50,9 @@ the few things that stay are in [AGENTS.md](../AGENTS.md). "Owner" and "playtest
   Why: running on to the evening from there sent the Sun and the Moon racing right across the sky, the very idea this is
   meant to undo, and in winter most play is after dark.
 - **After that the garden opens at the real time of day** for the device's time zone, by the Sun's real height, because the clock alone
-  is wrong in June and December. Nothing there moves until the rocket goes. The real Moon is in the sky when it is up.
+  is wrong in June and December. Nothing there moves until the rocket goes. The real Moon is in the sky when it is up,
+  with its sunny side towards the Sun. From up to two hours before sunset the Sun is held a little above the ground, so that there is
+  an evening left to watch. Near the poles, where the Sun may not rise or set, day and night at home can be wrong.
 - **What to touch next is worked out in one place** (`nextAt` in `goal.ts`), from where the child is and not from a stored step, so
   wandering or reloading cannot leave it wrong. Something `soft` is only pointed at after a wait, so exploring is not interrupted.
 - **The map** has every world free. It starts close, with the Sun, the four nearest planets and our Moon drawn big enough

@@ -24,6 +24,15 @@ function sky(when: Date) {
 /** How far the Moon is on its way round, from new (0) through growing, full (π) and shrinking. */
 export const moonPhase = (when: Date) => { const s = sky(when); return wrap(s.moon - s.sun); };
 
+/** How high the Moon really is over the child's home, in radians: below 0 it has set. */
+export function moonHeight(when: Date, home: Home): number {
+  const { d, moon } = sky(when), off = 5.128 * RAD * Math.sin((93.272 + 13.22935 * d) * RAD), tilt = 23.439 * RAD, lat = home.lat * RAD;
+  const north = Math.asin(Math.sin(off) * Math.cos(tilt) + Math.cos(off) * Math.sin(tilt) * Math.sin(moon));
+  const across = Math.atan2(Math.sin(moon) * Math.cos(tilt) - Math.tan(off) * Math.sin(tilt), Math.cos(moon));
+  const past = (280.46062 + 360.98564737 * d + home.lon) * RAD - across;
+  return Math.asin(Math.sin(lat) * Math.sin(north) + Math.cos(lat) * Math.cos(north) * Math.cos(past));
+}
+
 /** The Sun's real place in the child's sky: its angle past noon, and that angle at sunset. */
 export function realSun(when: Date, home: Home): { past: number; sunset: number } {
   const { d, across, north } = sky(when);

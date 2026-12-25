@@ -23,12 +23,14 @@ const near = (a: number, b: number) => Math.abs(hourAngle(a - b));
 
 /** From one picture to another, and the window opening, in seconds. */
 const MIX = 2, OPEN = 1.5;
+/** Earth turning by itself on the first trip: how long until, how long for, and how long to look at it after. */
+const SHOW = { wait: 1.8, turn: 7.5, rest: 1.2 };
 /** How fast each goes by itself, in radians a second: Earth's turning always, the others once there is nothing left to ask. */
 const DRIFT = { turn: 1.6 * DEG2RAD, moon: 5 * DEG2RAD, year: 6 * DEG2RAD };
 /** How far the hand takes each in one go. */
 const HAND = { turn: 2.6 * HOUR, moon: 50 * DEG2RAD, year: 62 * DEG2RAD };
 
-interface Step { /** Where to take it to. */ to: () => number; /** How near counts, where it can be come at from both sides. */ within?: number; ask: string; done: () => string; day?: boolean; /** This is what lights its picture. */ counts?: boolean }
+interface Step { /** Where to take it to. */ to: () => number; /** What to say when it is done, truthfully: `own` if by the child. */ done: (own: boolean) => string; /** How near counts, where it can be come at from both sides. */ within?: number; ask: string; day?: boolean; /** This is what lights its picture. */ counts?: boolean }
 
 export interface Earthside {
   turn: number;
@@ -91,20 +93,23 @@ export function createEarthside(n: Needs): Earthside {
   let opened = 0, open = false, going: { from: number; by: number; k: number; then: () => void } | null = null;
   let met = false, other = 0; // the house on the other side: there once Earth has been turned to morning and to bedtime
   let far = false, wobble = 9, frame = 0, crossings = 0, heavySaid = 0, idle = 0;
+  /** On the first trip Earth is first seen to turn by itself, into the evening, with everything else still. */
+  let showing: { from: number; by: number; t: number } | null = null;
+  let own = false; // the child has had a hand in what was asked for
   let grip: { id: number; under: number | null; stamp: number; x: number; y: number; moved: number; on: boolean } | null = null;
 
   const tonight = () => moonPhase(n.now());
   const ahead = (now: number, to: number) => now + euclideanModulo(to - now, TAU);
   const STEPS: Record<Mode, () => Step[]> = {
     turn: () => [
-      { to: () => ahead(turn, turnAt(8)), day: true, counts: true, ask: 'Your house is in the dark. Turn Earth, and take it back to the Sun!', done: () => 'Good morning! You turned your house to the Sun.' },
+      { to: () => ahead(turn, turnAt(8)), day: true, counts: true, ask: 'Your house is in the dark. Turn Earth, and take it back to the Sun!', done: (own) => `Good morning! ${own ? 'You' : 'Earth'} turned your house to the Sun.` },
       { to: () => ahead(turn, turnAt(19.6)), day: false, ask: 'Now make it bedtime. Turn your house away from the Sun!', done: () => 'Good night! The Sun is still shining. Your house has turned away.' },
     ],
     moon: () => {
       const now = tonight(), dark = (1 - Math.cos(now)) / 2 < 0.03;
       return [
         { to: () => ahead(phase, Math.PI), within: 9 * DEG2RAD, day: true, counts: true, ask: 'Take the Moon round Earth, until it is big and round!', done: () => 'A full Moon! Now we can see all of its sunny side.' },
-        { to: () => ahead(phase, 318 * DEG2RAD), within: 9 * DEG2RAD, day: true, ask: 'Now make it thin, like a smile!', done: () => 'A thin Moon! Most of its sunny side is facing away from us.' },
+        { to: () => ahead(phase, 318 * DEG2RAD), within: 9 * DEG2RAD, day: true, ask: 'Now make it very, very thin!', done: () => 'A thin Moon! Most of its sunny side is facing away from us.' },
         { to: () => ahead(phase, now), within: 5 * DEG2RAD, day: true, ask: 'Now take it to where it really is tonight!', done: () => (dark ? 'Tonight the Moon is dark. Its sunny side is facing away from us.' : 'This is the real Moon tonight. Can you find it in the sky?') },
       ];
     },
@@ -113,8 +118,13 @@ export function createEarthside(n: Needs): Earthside {
     ],
   };
   const begin = (list: Step[]) => { steps = list; step = 0; aim(); };
-  const aim = () => { if (steps[step]) goal = steps[step]!.to(); hint.replay(); };
+  const aim = () => { if (steps[step]) goal = steps[step]!.to(); own = false; hint.replay(); };
   const wanted = () => steps[step];
+  /** How far there is to go, for the arrow and the hand alike. Forward, the way everything really goes, but for a Moon only just taken too far. */
+  const left = () => {
+    const by = goal - (mode === 'turn' ? turn : mode === 'moon' ? phase : year.now);
+    return wanted()?.within && (by < -1.2 || by > TAU) ? euclideanModulo(by, TAU) : by;
+  };
 
   const stageNow = (): Stage => (from && k < 1 ? mixStage(from, stages[mode], smoothstep(k, 0, 1)) : stages[mode]);
   const scene = (time = 0): Beside => ({
@@ -154,9 +164,10 @@ export function createEarthside(n: Needs): Earthside {
     step++;
     if (s.counts) n.learned(mode);
     const next = wanted();
-    show(s.done(), next ? next.ask : { turn: 'The Sun is really much bigger, and very, very far away.', moon: 'The Moon is always there. We just see it from different sides.', year: 'And Earth spins 365 times on the way!' }[mode]);
+    const said = s.done(own);
+    show(said, next ? next.ask : { turn: 'The Sun is really much bigger, and very, very far away.', moon: 'The Moon is always there. We just see it from different sides.', year: 'And Earth spins 365 times on the way!' }[mode]);
     aim();
-    if (mode === 'turn' && !next && !met) { met = true; show(s.done(), 'Look, another house, on the other side! It is morning there. Tap it!', 'The Sun is really much bigger, and very, very far away.'); }
+    if (mode === 'turn' && !next && !met) { met = true; show(said, 'Look, another house, on the other side! It is morning there. Tap it!', 'The Sun is really much bigger, and very, very far away.'); }
   };
 
   const heavy = (): Heavy | null => (mode === 'turn' ? spinning : mode === 'year' ? year : null);
@@ -176,7 +187,7 @@ export function createEarthside(n: Needs): Earthside {
     set turn(to) { turn = to; spinning.set(to); },
     get mode() { return mode; },
     get stage() { return stageNow(); },
-    get rested() { return !wanted(); },
+    get rested() { return !wanted() && !showing; },
     get open() { return open; },
     set open(to) { open = to; if (n.calm()) opened = Number(to); },
     get goingIn() { return !!going; },
@@ -199,11 +210,13 @@ export function createEarthside(n: Needs): Earthside {
     enter(first) {
       change('turn'); k = 1; weight.moon = weight.year = 0;
       met = !first; if (first) other = 0; going = null; api.open = true; spinning.set(turn); wobble = 9;
-      begin(first ? STEPS.turn() : []);
-      if (first) show(steps[0]!.ask); else show('Here is Earth, and your house. Turn it, or choose a picture!');
+      begin([]);
+      showing = first ? { from: turn, by: ahead(turn, turnAt(21)) - turn, t: 0 } : null;
+      if (first) show('Now watch your house! The Sun stays still. Earth turns, and it gets dark.'); else show('Here is Earth, and your house. Turn it, or choose a picture!');
     },
     choose(to) {
       if (going) return;
+      showing = null;
       change(to);
       api.open = to !== 'year';
       if (to === 'moon') {
@@ -218,7 +231,7 @@ export function createEarthside(n: Needs): Earthside {
       else show('Now we are far away. Earth goes round the Sun.', steps[0]!.ask);
     },
     settle(dt) {
-      open = false;
+      open = false; showing = null;
       opened = n.calm() ? 0 : Math.max(0, opened - dt / 0.5);
       if (mode !== 'turn') { change('turn'); begin([]); }
       return k >= 1 && opened <= 0;
@@ -227,7 +240,7 @@ export function createEarthside(n: Needs): Earthside {
       if (going) return;
       if (mode !== 'turn') change('turn');
       begin([]);
-      grip = null; far = false;
+      grip = null; far = false; showing = null;
       spinning.set(turn);
       if (n.calm()) { api.turn = turnNow(n.now(), home); then(); return; }
       open = true;
@@ -248,7 +261,9 @@ export function createEarthside(n: Needs): Earthside {
         const off = hourAngle(year.now), by = 3 * dt;
         year.set(Math.abs(off) <= by || k >= 1 ? 0 : off - Math.sign(off) * by);
       }
-      opened = clamp(opened + (open ? dt : -dt) / OPEN, 0, 1);
+      // Earth has far to go when the Moon has gone past the Sun, and a whole day would flash by in the window. So it shuts meanwhile.
+      const away = mode === 'moon' && Math.abs(houseUnder() - turn) > 0.7;
+      opened = clamp(opened + (away ? -4 * dt : open ? dt : -dt) / OPEN, 0, 1);
       if (going) {
         const g = going;
         g.k = Math.min(1, g.k + dt / (g.by > 0.3 ? 4 : 2.6));
@@ -256,8 +271,17 @@ export function createEarthside(n: Needs): Earthside {
         if (g.k >= 1) { going = null; opened = 0; open = false; g.then(); }
         return;
       }
+      if (showing) {
+        const s = showing, before = isDay(turn);
+        s.t += dt;
+        turn = s.from + s.by * smoothstep(s.t, SHOW.wait, SHOW.wait + SHOW.turn);
+        spinning.set(turn);
+        if (before && !isDay(turn)) sound.chime(false);
+        if (s.t > SHOW.wait + SHOW.turn + SHOW.rest) { showing = null; begin(STEPS.turn()); show(steps[0]!.ask); }
+        return;
+      }
       if (k < 0.6) return;
-      const s = wanted(), hand = s && !grip && !n.waiting() ? hint.pull() * HAND[mode] : 0;
+      const s = wanted(), hand = s && !grip && !n.waiting() ? hint.pull() * HAND[mode] * Math.sign(left() || 1) : 0;
       if (mode === 'turn') {
         if (!grip) { if (hand) spinning.drag(hand, Infinity); spinning.roll(dt, DRIFT.turn); }
         setTurn(spinning.now);
@@ -300,6 +324,7 @@ export function createEarthside(n: Needs): Earthside {
         if (!n.busy()) show({ turn: 'The Sun stays here. Turn Earth!', moon: 'The Sun stays here, and shines on the Moon.', year: 'The Sun stays in the middle. Take Earth round!' }[mode]);
         return;
       }
+      if (showing) return;
       const l = layoutFor(mode, w, h, home.lat);
       const reach = Math.hypot(e.clientX - (mode === 'year' ? l.sun.x : l.earth.x), e.clientY - (mode === 'year' ? l.sun.y : l.earth.y));
       const on = mode === 'turn' ? reach < l.earth.r * 1.45 : reach < l.ring + 60 && reach > (mode === 'year' ? l.sun.r : 0);
@@ -313,6 +338,7 @@ export function createEarthside(n: Needs): Earthside {
       grip.x = e.clientX; grip.y = e.clientY;
       const at = grip.on ? under(e.clientX, e.clientY) : null, dt = Math.max(0.004, (e.timeStamp - grip.stamp) / 1000);
       if (at !== null && grip.under !== null) {
+        own = true;
         const by = clamp(hourAngle(at - grip.under), -0.5, 0.5), ball = heavy();
         if (ball) ball.drag(by, dt); else { phase += by; pace = clamp(pace * 0.6 + (by / dt) * 0.4, -3, 3); }
       }
@@ -335,13 +361,11 @@ export function createEarthside(n: Needs): Earthside {
           : day ? 'This is your house. It is daytime here.' : 'This is your house. It is night here.');
       }
     },
-    key(forward) { const b = heavy(); if (b) b.drag(forward ? 0.12 : -0.12, 0.1); else phase += forward ? 0.12 : -0.12; idle = 0; },
+    key(forward) { if (showing) return; own = true; const b = heavy(); if (b) b.drag(forward ? 0.12 : -0.12, 0.1); else phase += forward ? 0.12 : -0.12; idle = 0; },
 
     pointing() {
-      const s = wanted();
-      if (!s || going || k < 1) return null;
-      const now = mode === 'turn' ? turn : mode === 'moon' ? phase : year.now, short = s.within ? hourAngle(goal - now) : goal - now;
-      const to = now + clamp(short, -2, mode === 'year' ? 1.5 : 2);
+      if (!wanted() || going || k < 1) return null;
+      const now = mode === 'turn' ? turn : mode === 'moon' ? phase : year.now, to = now + clamp(left(), -2, mode === 'year' ? 1.5 : 2);
       const at = (x: number) => (mode === 'turn' ? nearby.house(x) : mode === 'moon' ? nearby.moonSpot(x) : nearby.yearSpot(x));
       return { at: 'path', held: grip !== null, path: Array.from({ length: 25 }, (_, i) => at(lerp(now, to, i / 24))) };
     },

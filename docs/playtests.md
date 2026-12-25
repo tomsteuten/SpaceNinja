@@ -68,3 +68,14 @@ just happened and what they can do next, shown on screen rather than only said.
 
 **Led to:** a state-change audit (`design/state-audit/`) and a ranked fix list before any new
 toy. The Sun line-up waits until after playtest 3.
+
+### Blind test — 25 December 2026
+
+**Build:** `117e48c`, Earth turns and the Sun stays. Twelve AI viewers of silent frames, no child. Full report: [blind test](blind-test-2026-12.md).
+
+- **Garden to space failed**, in London and Sydney: "I could not tell whether the Earth was turning or only the camera was moving."
+- Turning Earth, the Moon and the year passed. Turning night into morning was the best moment.
+- The hand went against its own arrow for the Moon, the Moon at home was lit from the wrong side, and a child was sent to look for a Moon that had set.
+
+**Led to:** going up first and turning after, with the camera still; the hand and arrow sharing one direction; the Moon at home lit from
+where the Sun is; "Earth turned your house", not "you", when nobody touched it.

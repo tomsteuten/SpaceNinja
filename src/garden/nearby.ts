@@ -116,12 +116,18 @@ export function createNearby(o: { renderer: THREE.WebGLRenderer; camera: THREE.P
       gardenSun(at + 0.02, home.lat, f.sky, west).sub(d).addScaledVector(d, -west.dot(d)).normalize();
       if (d.y < -0.06) { skyMoon.mesh.visible = false; return; }
     }
-    // New, the Sun is behind it; full, behind us; growing, its sunny side is to the west, where the Sun has gone.
-    const light = d.clone().multiplyScalar(Math.cos(moon.phase)).addScaledVector(west, Math.sin(moon.phase));
+    // New, the Sun is behind it; full, behind us. In between its sunny side is towards the Sun, wherever that is in the sky.
+    const light = d.clone().multiplyScalar(Math.cos(moon.phase)), sunny = west.clone().multiplyScalar(Math.sin(moon.phase));
+    if (!moon.big) {
+      const way = gardenSun(turn, home.lat, f.sky);
+      way.addScaledVector(d, -way.dot(d));
+      if (way.length() > 0.05) sunny.copy(way.setLength(Math.abs(Math.sin(moon.phase))));
+    }
+    light.add(sunny);
     const reach = 19000, up = moon.big ? Y.clone() : new THREE.Vector3().crossVectors(d, west).multiplyScalar(-side);
     skyMoon.set({
       position: camera.position.clone().addScaledVector(d, reach), radius: reach * Math.tan(SUN_WIDE * (moon.big ? 2.7 : 1.15)),
-      sun: light, towards: d.clone().negate(), up: up.multiplyScalar(side), day: smoothstep(high, -0.03, 0.2),
+      sun: light, towards: d.clone().negate(), up: up.multiplyScalar(side), day: smoothstep(high, -0.12, 0.05),
     });
     skyMoon.mesh.visible = true;
   };

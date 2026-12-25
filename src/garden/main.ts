@@ -35,7 +35,7 @@ import { createPictures } from './pictures';
 import { lineSeconds } from './voice';
 import { frameFor } from './journey';
 import { LET_GO, stageCamera, type Mode } from './letgo';
-import { moonPhase, turnNow } from './tonight';
+import { moonHeight, moonPhase, turnNow } from './tonight';
 import { EARTH_R, hourAngle, hourOf, isDay, spaceToGarden, sunDirection, turnAt } from './turning';
 import { registerOffline } from '../session/offline';
 import { createSystem, mapUrl } from '../space/system';
@@ -58,7 +58,7 @@ const IGNITION = 1, TOUCHDOWN = 2.4;
 /** When the first trip begins, and how long before evening a later one may be for time to run on to it. */
 const FIRST_TRIP = turnAt(15.2), SOON = 72 * DEG2RAD;
 /** How fast the garden turns as the Sun sinks, and while the camera is leaving, in radians a second. */
-const SINK = 5.2 * DEG2RAD, LEAVE = 6.5 * DEG2RAD, LEAVE_SECONDS = 8;
+const LEAVE_SECONDS = 7;
 /** A landing or take-off, in seconds, and how much of it is spent in space before the ground. */
 const DIVE_SECONDS = 6, AIR = 0.4;
 /** The hand's show, in seconds. */
@@ -326,24 +326,26 @@ function start() {
     sound.hush();
     place = 'blast';
     gone = 0;
-    const by = euclideanModulo(LET_GO - earthside.turn, TAU), late = by > SOON, last = 12 * DEG2RAD, first = Math.max(0.02, by - last);
-    run = { from: earthside.turn, by: first, seconds: clamp(first / (32 * DEG2RAD), 4.2, 8), late };
+    const by = euclideanModulo(LET_GO - earthside.turn, TAU), late = by > SOON;
+    run = { from: earthside.turn, by, seconds: clamp(by / (26 * DEG2RAD), 4.6, 8), late };
     show(late ? 'Up, up, up!' : 'Up, up, up! Now watch the Sun.');
     dress();
     if (calm.matches) if (late) hurry(); else cut(() => { earthside.turn = LET_GO; letGoNow(); });
   };
-  /** Just before the Sun touches the ground, so that it can be seen to stop. */
+  /**
+   * Just before the Sun touches the ground everything stops, and we go up. Earth waits until we are there and the
+   * camera is still: while both move, nobody can tell which of them it is.
+   */
   const letGoNow = () => {
     if (place !== 'blast') return;
     place = 'leave';
     gone = 0;
-    show('Look, the Sun stays still. It is your garden that turns away!');
+    show('Stop! Let’s go up high, and see what is really happening.');
     dress();
   };
   const arrive = () => {
     if (place !== 'leave') return;
     place = 'earth';
-    if (calm.matches) earthside.turn = turnAt(20.6);
     earthside.enter(!lit.has('turn'));
     idle = visit = 0;
     dress();
@@ -374,7 +376,7 @@ function start() {
       place = 'garden';
       idle = 0;
       rocketDown = calm.matches ? 0 : TOUCHDOWN;
-      const day = isDay(earthside.turn), up = Math.cos(earthside.turn - moonPhase(clock())) > 0.1;
+      const day = isDay(earthside.turn), up = Math.cos(earthside.turn - moonPhase(clock())) > 0.1 && moonHeight(clock(), home) > 8 * DEG2RAD;
       show(day ? 'Home again! It is daytime. Earth has turned your house to the Sun.' : 'Home again! It is night. Earth has turned your house away from the Sun.', '', !day && up ? 'Look, there is the Moon! Can you see it out of your window too?' : '');
       dress();
     };
@@ -636,6 +638,7 @@ function start() {
   let worldSpot = { x: 0, y: 0, r: 0 };
   const updateHint = () => {
     const at = pointing(), held = grip.size > 0;
+    document.body.classList.toggle('above', at === 'picture' || at === 'map');
     fly.classList.toggle('next', at === 'button');
     if (at === 'path') hint.point(earthside.pointing());
     else if (at === 'world') hint.point({ at, held, ...worldSpot });
@@ -714,17 +717,15 @@ function start() {
     if (place === 'blast') {
       if (calm.matches) return;
       gone += dt;
-      // Ending at the pace the Sun sinks at, so that nothing jumps when the camera lets go.
       if (run.late) { if (gone > 4.4) hurry(); return; }
-      const { from, by, seconds } = run, u = Math.min(1, gone / seconds), end = Math.min(3, (SINK * seconds) / by);
-      earthside.turn = from + by * (u * u * (3 - 2 * u) + end * u * u * (u - 1)) + Math.max(0, gone - seconds) * SINK;
-      if (earthside.turn >= from + euclideanModulo(LET_GO - from, TAU)) letGoNow();
+      const { from, by, seconds } = run;
+      earthside.turn = from + by * smoothstep(gone / seconds, 0, 1);
+      if (gone >= seconds) letGoNow();
       return;
     }
     if (place === 'leave') {
       gone += dt;
       if (calm.matches) { if (gone > 3.2 && gone - dt <= 3.2) cut(arrive); return; }
-      earthside.turn += LEAVE * dt;
       if (gone >= LEAVE_SECONDS) arrive();
       return;
     }
@@ -810,7 +811,7 @@ function start() {
     const rise = place === 'blast' ? (up <= 0 ? Math.sin(time * 70) * 0.012 : 4.6 * up * up) : place === 'leave' ? 1e4 : rocketDown > 0 ? 17 * (rocketDown / TOUCHDOWN) ** 1.7 : 0;
     // The roar goes on after the rocket is out of sight, and dies away as the Sun sinks.
     const thrust = place === 'blast' ? (up <= 0 ? 0.35 + 0.65 * (gone / IGNITION) : 1 - smoothstep(up, 2.4, 5)) : rocketDown > 0 ? smoothstep(rocketDown, 0, 0.3) : 0;
-    const o = { turn, time, rocket: rise > 90 ? null : rise, thrust, shake: place === 'blast' ? 1 - smoothstep(rise, 5, 45) : 0, wobble, moon: { phase: moonPhase(clock()), big: false } };
+    const o = { turn, time, rocket: rise > 90 ? null : rise, thrust, shake: place === 'blast' ? 1 - smoothstep(rise, 5, 45) : 0, wobble, moon: lit.has('turn') && moonHeight(clock(), home) < 0 ? null : { phase: moonPhase(clock()), big: false } }; // one that has really set is not there
     if (place === 'leave') nearby.leaving(calm.matches ? 0 : Math.min(1, gone / LEAVE_SECONDS), o, earthside.stage);
     else nearby.ground(size.x, size.y, o, () => hopping(garden.scene));
     const near = place === 'leave' ? 1 - smoothstep(gone / LEAVE_SECONDS, 0.05, 0.4) : 1;
