@@ -2,7 +2,7 @@
 
 ## Finish plan (10 November 2026)
 
-Scope is [DECISIONS.md](../DECISIONS.md). Tick a phase here when it lands.
+Scope is [DECISIONS.md](DECISIONS.md). Tick a phase here when it lands.
 
 ### The road to finished (11 November 2026, after the owner played `5851c56` live)
 
@@ -250,9 +250,9 @@ press (decision history, 17 October). Unit tests pass; browser results are in PR
 ## Wave 0 checkpoint: 15 October 2026
 
 Work follows [the expansion handover](archive/handover-2026-10-15-expansion.md) under
-[DECISIONS.md](../DECISIONS.md). Wave 0 is done: experiments removed (tag `pre-freeze` marks
+[DECISIONS.md](DECISIONS.md). Wave 0 is done: experiments removed (tag `pre-freeze` marks
 `91f27fa`), old handovers and reviews in `docs/archive/`, `mission.singleSet` lets a new world
-carry exactly three places, and [content/worlds.md](../content/worlds.md) holds all twelve
+carry exactly three places, and [content/worlds.md](../../content/worlds.md) holds all twelve
 worlds' places, coordinates, facts and sources. Every drafted set passes `isPlayableSet`.
 Open from Wave 0: Uranus lacks a third place, three photos and three coordinates await
 confirmation, and the network blocks NASA/JPL/USGS and Hugging Face (Kokoro's model),
@@ -291,14 +291,14 @@ pages, so they can never reach a child. The study's page framing is a pure, test
 
 Applying that framing to the default map was prototyped and **not adopted**: it enlarges
 phone/tablet worlds but shrinks short landscape, leaves Saturn overlapping Earth, drifts with
-the orbits and overrides pinch-zoom. See [the captures](../design/map-framing-2026-10-12/README.md).
+the orbits and overrides pinch-zoom. See [the captures](../../design/map-framing-2026-10-12/README.md).
 
 Recommended order from here: (1) optionally enlarge only the first-run Earth & Moon shot,
 keeping the fixed camera, after screenshot approval; (2) pilot Jupiter, adding a moon-parent
 relation to the catalogue first, and introduce paging with picture peeks, animated page moves
 and the study framing then, showing children only `childNeighborhoods()`; (3) restyle the
 explorer's close flight with the adventure's controls as a mode on an arrived world, per the
-[explorer review](../design/explorer-review-2026-10-12/index.html); (4) observe a child on
+[explorer review](../../design/explorer-review-2026-10-12/index.html); (4) observe a child on
 the tablet as soon as possible.
 
 ## Neighborhood map study â€” 8 October 2026
@@ -312,7 +312,7 @@ model in `src/map/`. The default map remains available. Unbuilt destinations are
 they cannot launch or enter progress. Paging is a camera cut, supports swipe and native
 buttons, and cancels interrupted gestures. Space map remembers the current neighborhood.
 
-Full-resolution [map comparisons](../design/map-study-2026-10-08/index.html) cover fresh
+Full-resolution [map comparisons](../../design/map-study-2026-10-08/index.html) cover fresh
 and progressed saves on phone, tablet and short landscape. Owner visual approval,
 physical-tablet performance and child comprehension remain pending.
 
@@ -423,7 +423,7 @@ Expansion still has manual dependencies; use [the world checklist](worlds-roadma
 
 Narration plays available recordings per cue. The default generator is ElevenLabs, with
 Kokoro and OpenAI alternatives; the Sun arrival has a recorded Kokoro exception. See
-[recording instructions](../src/audio/recordings/README.md). Full discovery photographs are
+[recording instructions](../../src/audio/recordings/README.md). Full discovery photographs are
 lazy; small derivatives used by controls and journal are precached for offline use.
 
 ## Continuing work

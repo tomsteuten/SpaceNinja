@@ -1,10 +1,34 @@
 # Playtests
 
-Fresh child observation, reported by the owner, carries the most weight (AGENTS.md). One entry
-per playtest: the build, what the child did, and what changed because of it. The player is the
-owner's son, in the 5–8 target range.
+What happened when somebody played, newest first, and what changed because of it. Seeing a child play counts for most.
+Say who played: a test by an assistant finds places to get stuck, not whether it is fun.
 
-## Playtest 1 — 21–22 October 2026
+## The game since the restart
+
+### 25 December 2026: an assistant, played from pictures, on three screen sizes
+
+- Never stuck and never in a circle; the pictures alone led to the end.
+- Touching the dog, the child or the rover did nothing. They hop and make a sound now.
+- "The Sun is still shining, on the other side!" was said with no Sun in sight. The view now comes round until it shows.
+- "The little windows are still dark" was a riddle. It says where it is dark now.
+- The words covered the Sun and the house on some screens. They keep clear of them now.
+- Not known: whether it is fun, smooth on a real phone, or understood. Not changed: see the open questions in
+  [the design](design.md).
+
+### December 2026: the owner, three times
+
+- **First version:** the Sun could be pulled backwards, which teaches something wrong, and Earth and the Sun in space
+  looked good but explained little. The Sun only goes forward now, and space became the real solar system.
+- **With the solar system:** hard to know what to do or how to get back, nothing to show how to pull the Sun, and the inner
+  planets too fast to tap. The Moon should look real. It got the hand and arrow, a voice, a calm map and the real ground.
+- **With a guided first trip:** looked great, but "forced me to go back and forth". The guide was replaced by an open map
+  with one goal.
+
+## The old game
+
+The player was the owner's son, in the 5–8 target range. Files named here are the old game's.
+
+### Playtest 1 — 21–22 October 2026
 
 **Build:** main before the quiet arrival (toys: Moon jump, Earth bedtime spin, Saturn bath).
 
@@ -14,7 +38,7 @@ owner's son, in the 5–8 target range.
 **Led to:** the quiet arrival. The toy and Journal stay hidden until the third find, then the
 toy pops in as the next step (`setVisitStage` in `src/ui/ui.ts`, `e2e/quiet-arrival.pw.ts`).
 
-## Playtest 2 — 22 October 2026
+### Playtest 2 — 22 October 2026
 
 **Build:** tag `playtest-2` (main `36e99f7`): quiet arrival plus the Mars rover.
 

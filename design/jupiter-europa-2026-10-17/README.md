@@ -148,7 +148,7 @@ the change is confined to unshipped reference material.
 
 No game-screen redesign, full local browser suite, physical-tablet performance
 test or child playtest belongs to this asset-only preparation. Future integration
-still follows the [world expansion checklist](../../docs/worlds-roadmap.md).
+still follows the [world expansion checklist](../../docs/old-game/worlds-roadmap.md).
 
 ## Historical selection notes
 

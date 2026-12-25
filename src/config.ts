@@ -205,7 +205,7 @@ export interface DestinationConfig {
     tint: string;
   };
   /**
-   * The world's notable places, in the order the Places card shows them (DECISIONS.md: a
+   * The world's notable places, in the order the Places card shows them (docs/old-game/DECISIONS.md: a
    * Places card the child asks for, no hunt). Only where real photos exist.
    */
   places?: Discovery[];

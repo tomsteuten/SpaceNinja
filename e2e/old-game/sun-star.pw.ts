@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { test, expect, showWorld } from './fixtures';
+import { test, expect, showWorld } from '../fixtures';
 import type { Locator, Page } from '@playwright/test';
 
 const snapshot = (page: Page) => page.evaluate(() => (window as any).spaceNinjaSnapshot());

@@ -1,4 +1,4 @@
-import { test, expect, attachShot } from './fixtures';
+import { test, expect, attachShot } from '../fixtures';
 
 test('the grown-ups panel keeps keyboard focus with a clear escape route', async ({ page }, info) => {
   await page.goto('/classic.html?grownups');

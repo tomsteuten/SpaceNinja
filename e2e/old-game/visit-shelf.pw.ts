@@ -1,5 +1,5 @@
 /*
- * The visit screen smoke set (owner's pick B, the toy shelf; DECISIONS.md "Tests").
+ * The visit screen smoke set (owner's pick B, the toy shelf; docs/old-game/DECISIONS.md "Tests").
  *
  * Fly to a world and every control is there on arrival, inside the screen, clear of each other
  * and of the world; open a toy and come back to the same screen; the Places card turns the
@@ -15,7 +15,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, settleMapReturn, showWorld } from './fixtures';
+import { test, expect, settleMapReturn, showWorld } from '../fixtures';
 
 const snapshot = (page: Page) => page.evaluate(() => (window as any).spaceNinjaSnapshot());
 type Box = { x: number; y: number; width: number; height: number };

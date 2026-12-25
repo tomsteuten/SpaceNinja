@@ -1,9 +1,9 @@
 # Worlds roadmap
 
 Current expansion checklist, reconciled with source on 4 October 2026. Read
-[AGENTS.md](../AGENTS.md) and the [current checkpoint](current-implementation.md) first.
-[`DECISIONS.md`](../DECISIONS.md) outranks this checklist, and
-[`content/worlds.md`](../content/worlds.md) holds each new world's places, facts and sources.
+[AGENTS.md](rules.md) and the [current checkpoint](current-implementation.md) first.
+[`DECISIONS.md`](DECISIONS.md) outranks this checklist, and
+[`content/worlds.md`](../../content/worlds.md) holds each new world's places, facts and sources.
 The guided adventure at `/` is the only route.
 
 ## What is implemented
@@ -24,7 +24,7 @@ The guided adventure at `/` is the only route.
   the catalogue, with a generic badge fallback for new worlds.
 - Narration plays available recordings individually. The default generator is ElevenLabs;
   Kokoro is a local fallback. An incomplete pack does not silence other recordings and
-  device speech is manual. See [recording instructions](../src/audio/recordings/README.md).
+  device speech is manual. See [recording instructions](../../src/audio/recordings/README.md).
 
 The geometry/framing, shared orbiting-body builder and derived badges work are
 complete. Do not repeat the catalogue refactor or the September arrival restyles as expansion

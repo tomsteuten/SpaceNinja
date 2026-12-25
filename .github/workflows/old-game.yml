@@ -1,0 +1,50 @@
+name: Old game checks
+
+# The old game (classic.html) is kept but no longer built, so its browser checks run on their own and only when
+# something it uses has changed. A failure here shows up, and does not stop the new game going live.
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'classic.html'
+      - 'src/**'
+      - '!src/garden/**'
+      - '!src/space/**'
+      - 'sw/**'
+      - 'public/**'
+      - 'e2e/old-game/**'
+      - 'e2e/fixtures.ts'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'playwright*.config.ts'
+      - '.github/workflows/old-game.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: old-game-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:old
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: old-game-browser-checks
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

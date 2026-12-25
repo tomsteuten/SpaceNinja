@@ -3,7 +3,7 @@
 Archived on 4 October 2026. Everything below records earlier baselines, checks and proposed
 work. It is not an active handoff, branch selection rule or approval gate. Routes, UI, cue
 counts and next steps may be superseded. Read [the current checkpoint](current-implementation.md),
-[AGENTS.md](../AGENTS.md) and [the expansion checklist](worlds-roadmap.md) for current work.
+[AGENTS.md](rules.md) and [the expansion checklist](worlds-roadmap.md) for current work.
 Historical test results are not fresh verification.
 
 ## Historical status and direction — 24 September 2026

@@ -1,4 +1,4 @@
-import { test, expect, frame, expectRendering, attachShot } from './fixtures';
+import { test, expect, frame, expectRendering, attachShot } from '../fixtures';
 
 test('history suspension preserves and resumes the adventure', async ({ page }, info) => {
   await page.goto('/classic.html');

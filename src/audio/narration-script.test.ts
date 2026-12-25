@@ -64,7 +64,7 @@ const SCREEN_CUES = [
   'success-next',
   'finale',
   // The lesson toys' opening lines and captions (src/toys/moonLight.ts, sunStar.ts). Script
-  // only for now (DECISIONS.md #9): they show as words and play once they have a recording.
+  // only for now (docs/old-game/DECISIONS.md #9): they show as words and play once they have a recording.
   'toy-moonlight',
   'toy-sun',
   'moonlight-on',

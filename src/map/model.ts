@@ -2,7 +2,7 @@
  * The Space map's pages: neighbourhoods ordered outward from the Sun, left to right.
  *
  * This list is the one place a world joins the map. It names every destination in the
- * finished game (DECISIONS.md), built or not; a child only ever sees the built ones, and a
+ * finished game (docs/old-game/DECISIONS.md), built or not; a child only ever sees the built ones, and a
  * page with nothing built on it does not exist for them. Adding a world later is adding its
  * id here, once it has a body in the scene.
  */

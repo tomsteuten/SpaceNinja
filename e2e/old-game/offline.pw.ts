@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, expectRendering } from './fixtures';
+import { test, expect, expectRendering } from '../fixtures';
 
 const snapshot = (page: Page) => page.evaluate(() => (window as any).spaceNinjaSnapshot());
 // Null while a reload is replacing the document, so polling rides through the navigation.

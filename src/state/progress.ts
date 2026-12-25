@@ -1,7 +1,7 @@
 /**
  * What survives between sessions: the worlds the ship has arrived at, for the map's "been
  * there" tick and its one gentle suggestion. Nothing is found, counted or collected
- * (DECISIONS.md, 11 Nov 2026: no hunt), so this is the whole record.
+ * (docs/old-game/DECISIONS.md, 11 Nov 2026: no hunt), so this is the whole record.
  *
  * localStorage throws outright in some private-browsing modes, so every access is guarded:
  * losing progress must never break the game. Saves written by earlier builds also carry

@@ -23,7 +23,7 @@ a `toy-<world>` Kokoro line until the pass is run again.
 
 ### The ElevenLabs pass (replaces every Kokoro line)
 
-Needs `ELEVENLABS_API_KEY` (owner-approved spend; DECISIONS.md, line 5). Run it after any toy
+Needs `ELEVENLABS_API_KEY` (owner-approved spend; docs/old-game/DECISIONS.md, line 5). Run it after any toy
 branches in progress have merged, so their new lines are included:
 
 ```bash

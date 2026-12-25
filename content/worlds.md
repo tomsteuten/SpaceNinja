@@ -1,6 +1,6 @@
 # World content
 
-The source for every new world (DECISIONS.md, line 9). Building a world means filling the
+The source for every new world (docs/old-game/DECISIONS.md, line 9). Building a world means filling the
 template from its section here: places into `DESTINATIONS` in `src/config.ts`, the map into
 `public/assets/`, photographs into `public/assets/discoveries/` with their credit lines in its
 `README.txt`, and cues into `src/audio/narration-script.json`.
@@ -15,7 +15,7 @@ template from its section here: places into `DESTINATIONS` in `src/config.ts`, t
 - **Latitude** must stay within ±55° (`POLE_GUARD`): polar lakes, caps and hexagons cannot be
   places.
 - **Kind:** *surface* is real ground; *cloud* is an atmospheric feature (giants only, per
-  DECISIONS.md line 5); *ring* sits on the ring plane and can never be the hidden one.
+  docs/old-game/DECISIONS.md line 5); *ring* sits on the ring plane and can never be the hidden one.
 - **Giant longitudes are map-relative.** Cloud features drift, so a giant's longitudes are set
   at build time to sit on the feature as drawn in the shipped map, keeping the two in-view
   places within 72° of their mean and at least 17° apart, and the hidden one 72–132° from it.

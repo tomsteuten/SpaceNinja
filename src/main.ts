@@ -482,7 +482,7 @@ async function main() {
   let idleFor = 0;
   let spinTried = false;
   /*
-   * The spoken layer's idle nudges (docs/current-implementation.md, "The spoken layer").
+   * The spoken layer's idle nudges (docs/old-game/current-implementation.md, "The spoken layer").
    *
    * Two clocks that reset on any press, and two "given" sets that do not, so a press quiets
    * the nagging but the same words are never spoken twice in one visit or one map view. The

@@ -5,7 +5,7 @@
  * Bodies.ts builds orbiting worlds through its shared builder; Earth keeps its paired-map
  * builder. Facts and places remain in DESTINATIONS in config.ts.
  * The Sun observation destination has separate geometry and presentation. Adding a world
- * also requires the dependencies listed in docs/worlds-roadmap.md, including BODY_IDS.
+ * also requires the dependencies listed in docs/old-game/worlds-roadmap.md, including BODY_IDS.
  *
  * Distances are compressed hard for composition, not accuracy: a true-scale Moon would be
  * 30 Earth-diameters away and invisible. Earth radius is the unit for everything else.

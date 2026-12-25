@@ -2,7 +2,8 @@ import { defineConfig } from '@playwright/test';
 const port = Number(process.env.PLAYTEST_PORT ?? 4180);
 const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
-  testDir: './e2e', testMatch: '**/*.pw.ts', workers: 1,
+  // The old game has its own checks, `playwright.old-game.config.ts`, so that it cannot hold this one back.
+  testDir: './e2e', testMatch: '**/*.pw.ts', testIgnore: '**/old-game/**', workers: 1,
   reporter: [['list'], ['html', {open:'never'}]],
   timeout: 240000, expect: { timeout: 45000 },
   use: { baseURL, actionTimeout:15000, screenshot: 'only-on-failure', trace: 'retain-on-failure',

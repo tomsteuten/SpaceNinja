@@ -210,7 +210,7 @@ export function createUI(options: UIOptions): GameUI {
    * shelf (along the bottom in portrait, down the right side in landscape). Nothing appears
    * later because of something the child did, except the place photo the child asked for with
    * the Places card (owner's pick B, design/places/places-B.png). There is no hunt: no gold
-   * targets, no counter, no journal (DECISIONS.md, 11 Nov 2026).
+   * targets, no counter, no journal (docs/old-game/DECISIONS.md, 11 Nov 2026).
    *
    * Layout is visit.css. The camera keeps the world in the clear playfield the screen leaves
    * (viewport.ts), so the world never sits under the shelf or the top buttons.
