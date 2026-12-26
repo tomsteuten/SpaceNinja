@@ -910,6 +910,7 @@ function start() {
       },
       state: () => ({
         started, place, next: next && { ...next }, points: pointing(), hop: hop?.voice ?? null, turn: earthside.turn, hour: hourOf(earthside.turn), day: isDay(earthside.turn),
+        /** Which way the Sun is seen to face, as last drawn beside Earth. */ sunFace: camera.quaternion.clone().invert().multiply(sky.sun.children[0]!.quaternion).toArray(),
         focus: focus?.id ?? null, flying: !!flight || toMap, dive, landTurn, morning, lit: [...lit], far, look: { ...look }, words: body.textContent, name: title.textContent,
         rocketDown, ...earthside.state(),
       }),

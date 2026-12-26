@@ -10,7 +10,7 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import type { Home } from '../garden/homes';
-import { createEarth, createStars, createSun, homeUp, type SkyMaps } from '../garden/sky';
+import { createEarth, createStars, createSun, homeUp, sunInSpace, type SkyMaps } from '../garden/sky';
 import { EARTH_R as UNIT, spaceToGarden } from '../garden/turning';
 import { daySeconds, isNear, mapSize, MOON_ON_MAP, moonSeconds, reach, RINGS, shownSize, WORLDS, worldOf, type World } from './worlds';
 import ringUrl from './maps/saturn-rings.png';
@@ -97,7 +97,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
   interface Made extends Body { axis: THREE.Group; globe: THREE.Object3D; near: number; small?: THREE.Texture; sharp?: THREE.Texture | undefined; uniforms?: Record<string, THREE.IUniform>; ring?: THREE.Mesh; used: number }
   const made = new Map<string, Made>();
   const earth = createEarth(maps);
-  const sun = createSun(maps);
+  const sun = createSun(maps), sunFaces = new THREE.Quaternion();
 
   const surface = (w: World) => {
     const uniforms = {
@@ -338,7 +338,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
         body.radius = lerp(shownSize(w), w.parent && w.id !== 'moon' ? shownSize(w) : mapSize(w), map) * UNIT * Math.max(appear * there, 1e-4);
         body.group.visible = appear * there > 0.001 && !(few && !isNear(w));
         body.group.scale.setScalar(body.radius);
-        if (w.id === 'sun') { sun.group.scale.setScalar(sunAt?.radius ?? body.radius); if (sunAt) sun.group.position.copy(sunAt.position); else sun.group.position.set(0, 0, 0); sun.group.rotation.y = time * 0.02; continue; }
+        if (w.id === 'sun') { sun.group.scale.setScalar(sunAt?.radius ?? body.radius); if (sunAt) sun.group.position.copy(sunAt.position); else sun.group.position.set(0, 0, 0); continue; }
         if (w.id === 'earth') { earth.uniforms.fill.value = map * 0.4; continue; }
 
         if (w.parent) {
@@ -400,7 +400,7 @@ export function createSystem(home: Home, maps: SkyMaps): System {
 
       stars.group.position.copy(camera.position);
       stars.set(1, time, ratio);
-      sun.set({ camera, time, low: 0, space: 1, glow: 0.9 });
+      sun.set({ camera, faces: sunInSpace(camera, sunFaces), low: 0, space: 1, glow: 0.9 });
     },
   };
   return system;

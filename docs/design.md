@@ -26,7 +26,8 @@ the few things that stay are in [AGENTS.md](../AGENTS.md). "Owner" and "playtest
 
 ## Beside Earth
 
-- **No finger moves the Sun, anywhere.** Touched, it wobbles, and stays. Three pictures: turn Earth, take the Moon round it,
+- **No finger moves the Sun, anywhere.** Touched, it wobbles, and stays. Nor does its face turn, or its surface move
+  (`sunInSpace` in `sky.ts`): it used to turn with Earth, which drew the eye to it and was confusing (owner). Three pictures: turn Earth, take the Moon round it,
   take Earth round the Sun. A picture lights when it has been done, and stays lit (`spaceninja:pictures`).
 - **Only the first turning of Earth comes by itself.** After it the pictures, the map and the way home are there at once, and one
   is suggested, never required. Why: a guided trip before "forced me to go back and forth" (owner). Later visits begin with everything open.

@@ -125,7 +125,11 @@ for (const zone of ['Europe/London', 'Australia/Sydney']) test.describe(zone, ()
     await rocket(page);
     await until(page, { place: 'leave' }, 0.2);
     await run(page, 0.05);
-    const [x, y] = spot(await state(page)), still = async (what: string) => { const [a, b] = spot(await state(page)); expect(Math.hypot(a - x, b - y), what).toBeLessThan(3); };
+    const [x, y] = spot(await state(page)), face: number[] = (await state(page)).sunFace, still = async (what: string) => {
+      const now = await state(page), [a, b] = spot(now);
+      expect(Math.hypot(a - x, b - y), what).toBeLessThan(3);
+      now.sunFace.forEach((v: number, i: number) => expect(v, `${what}: its face`).toBeCloseTo(face[i]!, 3)); // nor does it turn, which draws the eye
+    };
     // And the child's own house is whole and in sight, because it is what moves.
     const whole = async (what: string) => {
       const b = await garden<{ l: number; t: number; r: number; b: number }>(page, 'box');

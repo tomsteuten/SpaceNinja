@@ -268,16 +268,31 @@ export function createStars(maps: SkyMaps, reach = 28000, glow = 1): Stars {
   };
 }
 
+/**
+ * Which side of the Sun is seen, kept between the two scenes it is drawn in. Beside Earth it is fixed to the camera, because
+ * that scene is carried round with Earth and the Sun's spots would go round with it. Out in the solar system it is fixed in space.
+ * It never turns by itself: whatever moves on it is looked at, and it is there to be what stays still.
+ */
+const seen = new THREE.Quaternion();
+let beside = true;
+/** The way the Sun faces in the solar system, so that it goes on from what was last seen beside Earth. */
+export function sunInSpace(camera: THREE.Camera, faces: THREE.Quaternion): THREE.Quaternion {
+  if (beside) faces.copy(camera.quaternion).multiply(seen);
+  beside = false;
+  seen.copy(camera.quaternion).invert().multiply(faces);
+  return faces;
+}
+
 /** A round, friendly, burning ball, radius 1 at scale 1, with a glow behind it. */
 export interface SunModel {
   group: THREE.Group;
   /** `low` 0 to 1 reddens it at the horizon; `space` 0 is the plain disc seen from a garden, 1 the burning star. */
-  set(o: { camera: THREE.Camera; time: number; low: number; space: number; glow: number }): void;
+  set(o: { camera: THREE.Camera; /** Which way it faces. */ faces: THREE.Quaternion; low: number; space: number; glow: number }): void;
 }
 
 export function createSun(maps: SkyMaps): SunModel {
   const sun = new THREE.Group();
-  const sunUniforms = { time: { value: 0 }, low: { value: 0 }, space: { value: 0 }, map: { value: maps.sun } };
+  const sunUniforms = { low: { value: 0 }, space: { value: 0 }, map: { value: maps.sun } };
   const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({
     uniforms: sunUniforms, vertexShader: /* glsl */ `
       varying vec3 vObj; varying vec3 vN; varying vec3 vV; varying vec2 vUv;
@@ -287,7 +302,7 @@ export function createSun(maps: SkyMaps): SunModel {
         gl_Position = projectionMatrix * m;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float time, low, space; uniform sampler2D map; varying vec2 vUv; varying vec3 vObj; varying vec3 vN; varying vec3 vV;
+      uniform float low, space; uniform sampler2D map; varying vec2 vUv; varying vec3 vObj; varying vec3 vN; varying vec3 vV;
       float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float noise(vec3 x) {
         vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -297,10 +312,10 @@ export function createSun(maps: SkyMaps): SunModel {
       void main() {
         float rim = max(dot(vN, vV), 0.0);
         vec3 q = vObj * 5.0 + 9.0;
-        // The real map, stirred gently so it burns.
-        vec2 stir = vec2(noise(q * 1.6 + time * 0.10), noise(q * 1.6 + 40.0 - time * 0.10)) - 0.5;
+        // The real map, a little ragged, like fire. Nothing in it moves.
+        vec2 stir = vec2(noise(q * 1.6), noise(q * 1.6 + 40.0)) - 0.5;
         vec3 fire = texture2D(map, vUv + stir * 0.012).rgb;
-        fire = fire * 1.25 + vec3(0.30, 0.10, 0.0) * noise(q * 3.0 - time * 0.15);
+        fire = fire * 1.25 + vec3(0.30, 0.10, 0.0) * noise(q * 3.0);
         fire = mix(vec3(1.0, 0.42, 0.05), fire, smoothstep(0.0, 0.6, rim));
         vec3 sky = mix(vec3(1.0, 0.97, 0.74), vec3(1.0, 0.47, 0.13), low);
         gl_FragColor = vec4(mix(sky, fire * 1.05, space), 1.0);
@@ -330,8 +345,8 @@ export function createSun(maps: SkyMaps): SunModel {
   const at = new THREE.Vector3(), away = new THREE.Vector3();
   return {
     group: sun,
-    set({ camera, time, low, space, glow }) {
-      sunUniforms.time.value = time;
+    set({ camera, faces, low, space, glow }) {
+      ball.quaternion.copy(faces);
       sunUniforms.low.value = low;
       sunUniforms.space.value = space;
       // Just behind the ball as seen from here, so the glow only ever shows round the edge.
@@ -381,7 +396,7 @@ export function createSky(home: Home, maps: SkyMaps): Sky {
   stars.group.matrixAutoUpdate = false;
   scene.add(earth.globe, earth.air, stars.group);
   // Added to the garden's scene, not this one, so hills, trees and Earth's edge hide it properly.
-  const sun = createSun(maps), wide = new THREE.Vector3();
+  const sun = createSun(maps), wide = new THREE.Vector3(), faces = new THREE.Quaternion();
 
   return {
     scene, sun: sun.group,
@@ -400,15 +415,15 @@ export function createSky(home: Home, maps: SkyMaps): Sky {
       airUniforms.ember.value = THREE.MathUtils.smoothstep(sunDir.y, -0.17, 0) * (1 - THREE.MathUtils.smoothstep(sunDir.y, 0.05, 0.3)) * (1 - THREE.MathUtils.smoothstep(altitude, 12, 90));
       const dark = 1 - THREE.MathUtils.smoothstep(sunDir.y, -0.22, 0.02);
       const high = THREE.MathUtils.smoothstep(altitude, 90, 500);
-      const seen = Math.max(dark, high);
-      stars.set(seen, time, pixelRatio);
+      stars.set(Math.max(dark, high), time, pixelRatio);
       // Always behind everything, however far off the camera is.
       stars.group.matrix.copy(turn).scale(wide.setScalar(Math.max(1, altitude / 9000))).setPosition(camera.position);
 
       sun.group.position.copy(sunPosition);
       sun.group.scale.setScalar(sunRadius);
+      beside = true;
       sun.set({
-        camera, time,
+        camera, faces: faces.copy(camera.quaternion).multiply(seen),
         low: (1 - THREE.MathUtils.smoothstep(sunDir.y, 0.02, 0.32)) * (1 - high),
         space: THREE.MathUtils.smoothstep(lift, 0.3, 0.8),
         glow: Math.max(high, THREE.MathUtils.smoothstep(sunDir.y, -0.12, 0.05)) * THREE.MathUtils.lerp(0.75, 0.9, high),
