@@ -1,9 +1,24 @@
 # Playtests
 
 What happened when somebody played, newest first, and what changed because of it. Seeing a child play counts for most.
-Say who played: a test by an assistant finds places to get stuck, not whether it is fun.
+Say who played: a test by an assistant finds places to get stuck, not whether it is fun. What to ask a child, and what counts
+as understood, is in [the test that can fail](test-of-the-idea.md).
 
 ## The game since the restart
+
+### 25 December 2026: an assistant, watching silent frames of the turning Earth
+
+- The letting go, the turning and the Moon read rightly, north and south.
+- The house on the other side came into view in bright sunshine while the child's own slipped into the dark, and could be taken for it. It
+  comes after the first morning and bedtime now.
+- The child's house left the picture for a while, upright and sideways. It stays whole now. The Moon was very small on a phone; it is bigger.
+
+### 25 December 2026: the owner, with the open map
+
+- Looks and feels great, but fails at the main thing, teaching why the Sun rises and sets: it feels as if the Sun goes
+  round Earth. It should show how Earth really spins and goes round the Sun, and why the Moon looks the way it does. It does
+  not have to do that on every world. 
+  **Led to:** Earth is what turns under the finger now, and the camera lets go of it at sunset. See [the design](design.md).
 
 ### 25 December 2026: an assistant, played from pictures, on three screen sizes
 
@@ -53,3 +68,17 @@ just happened and what they can do next, shown on screen rather than only said.
 
 **Led to:** a state-change audit (`design/state-audit/`) and a ranked fix list before any new
 toy. The Sun line-up waits until after playtest 3.
+
+### Blind test — 25 December 2026
+
+**Build:** `117e48c`, Earth turns and the Sun stays. Twelve AI viewers of silent frames, no child. Full report: [blind test](blind-test-2026-12.md).
+
+- **Garden to space failed**, in London and Sydney: "I could not tell whether the Earth was turning or only the camera was moving."
+- Turning Earth, the Moon and the year passed. Turning night into morning was the best moment.
+- The hand went against its own arrow for the Moon, the Moon at home was lit from the wrong side, and a child was sent to look for a Moon that had set.
+
+**Led to:** going up first and turning after, with the camera still; the hand and arrow sharing one direction; the Moon at home lit from
+where the Sun is; "Earth turned your house", not "you", when nobody touched it.
+
+**Round two,** four new viewers: passed in both places. "The sun doesn't go down; the Earth turns the house away from it." Weakest: the
+turn was "slow and fairly small", so it now goes further and faster.

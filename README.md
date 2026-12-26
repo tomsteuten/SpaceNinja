@@ -1,7 +1,7 @@
 # Space Ninja
 
-A 3D space game for young children about why the Sun rises and sets. Pull the Sun down over a garden, blast off, and fly
-round the real solar system bringing a morning to each world, then come home for one of your own.
+A 3D space game for young children about why the Sun rises and sets. Blast off from a garden, see the Sun stay still while
+the garden turns away, then turn Earth yourself. Take the Moon round it, take Earth round the Sun, and fly to the other worlds.
 
 **Play:** https://tomsteuten.github.io/SpaceNinja/ (works on phones, tablets and computers, and with no signal after the
 first visit)

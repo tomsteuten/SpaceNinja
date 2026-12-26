@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <title>Why does the Sun go down?</title>
-  <meta name="claude:search" content="A 3D space game for young children. Pull the Sun down over a garden, blast off in a rocket, and bring a morning to every world on the map before flying home for sunrise. The whole solar system is there to visit, on real NASA and USGS maps: the Sun, planets, dwarf planets and major moons." />
+  <meta name="claude:search" content="A 3D space game for young children about why the Sun goes down. Blast off from a garden, watch the Sun stay still while the garden turns away, then turn Earth with a finger to make day and night, take the Moon round, and take Earth once round the Sun. The whole solar system is there to visit, on real NASA and USGS maps." />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#22336e" />
   <meta name="description" content="Watch the Sun go down over a garden, then fly up and find out why. A space game for young explorers." />
@@ -20,12 +20,14 @@
   <canvas id="view" aria-label="A garden under the sky, and the solar system above it. Drag to look around."></canvas>
   <div id="haze"></div>
   <nav id="names" aria-label="Worlds"></nav>
-  <button id="homepin" type="button" aria-label="Your house: fly home" hidden></button>
+  <svg id="beam" aria-hidden="true"><polygon/></svg>
+  <button id="pane" type="button" aria-label="Your garden now: go home" hidden><canvas></canvas></button>
+  <div id="cake" aria-hidden="true" hidden></div>
   <button id="back" type="button" aria-label="Back to all the worlds"></button>
   <button id="sound" type="button" aria-label="Sound" aria-pressed="true"></button>
   <div id="foot">
     <button id="words" type="button" aria-live="polite"><i hidden></i><b></b><span></span></button>
-    <nav id="windows" aria-label="Mornings"></nav>
+    <nav id="pictures" aria-label="What to do with Earth"></nav>
     <button id="fly" type="button" aria-label="Fly up to space"></button>
   </div>
   <div id="start">

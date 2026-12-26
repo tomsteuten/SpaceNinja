@@ -107,7 +107,7 @@ export function makeCloud(seed: number): THREE.Mesh {
   return cloud;
 }
 
-export interface HouseModel { group: THREE.Group; glass: THREE.MeshStandardMaterial; smokeAt: THREE.Vector3 }
+export interface HouseModel { group: THREE.Group; glass: THREE.MeshStandardMaterial; /** The roof's colours. */ roof: THREE.MeshStandardMaterial[]; smokeAt: THREE.Vector3 }
 
 export function makeHouse(): HouseModel {
   const group = new THREE.Group();
@@ -151,7 +151,8 @@ export function makeHouse(): HouseModel {
     }
     group.add(face);
   }
-  const ridge = mesh(new THREE.CapsuleGeometry(0.11, W + 0.5, 6, 12), paint(0xb5412d, 0.8), 0, eaves + RISE + 0.13, 0);
+  const top = paint(0xb5412d, 0.8);
+  const ridge = mesh(new THREE.CapsuleGeometry(0.11, W + 0.5, 6, 12), top, 0, eaves + RISE + 0.13, 0);
   ridge.rotation.z = Math.PI / 2;
   group.add(ridge);
 
@@ -211,7 +212,7 @@ export function makeHouse(): HouseModel {
   }
   dormer.add(window(0.66, 0.72, 0, 0.56, 0.38, false));
   group.add(dormer);
-  return { group, glass, smokeAt: new THREE.Vector3(1.45, eaves + RISE + 1.1, -0.55) };
+  return { group, glass, roof: [...shades, top], smokeAt: new THREE.Vector3(1.45, eaves + RISE + 1.1, -0.55) };
 }
 
 export interface ChildModel { group: THREE.Group; wave: THREE.Group; head: THREE.Group }

@@ -1,100 +1,87 @@
 /**
- * The one goal, a morning for every world, and the one thing to touch next.
+ * What there is to find out, and the one thing to touch next.
  *
- * Every landing has a little window on the map that is dark until its morning has been brought. When
- * they are all lit the last flight is home, for morning in the garden. What to touch is worked out
- * afresh from where the child is, never stored, so wandering, waiting or tapping the wrong thing cannot
- * leave it out of step. It only ever points: nothing is locked. `goal.test.ts` follows it from the first
- * touch to the last morning, with more landings than there are now.
+ * Beside Earth there are three pictures: turning Earth, the Moon, and the year. Each lights up once it has been
+ * done, and stays lit between visits. The first is asked for on the first trip; after that this only ever suggests:
+ * any of them, the map or the way home can be had at any time. What to touch is worked out afresh from where the
+ * child is, never stored, so wandering, waiting or tapping the wrong thing cannot leave it out of step.
  */
-import { LANDINGS } from '../space/landings';
+import type { Mode } from './letgo';
 import { called, isNear, PLANETS, worldOf } from '../space/worlds';
 
 export const HOME = 'earth';
-/** The worlds to bring a morning to, in the order they are suggested. */
-export const GOALS: readonly string[] = Object.keys(LANDINGS);
+/** In the order they are suggested. */
+export const PICTURES: readonly Mode[] = ['turn', 'moon', 'year'];
 
 export interface Where {
-  place: 'garden' | 'map' | /** Beside a world. */ 'beside' | /** Standing on one. */ 'ground';
+  place: 'garden' | /** Beside Earth. */ 'earth' | 'map' | /** Beside another world. */ 'beside' | /** Standing on one. */ 'ground';
   /** The world beside or underfoot. */
   world?: string | undefined;
-  /** What the Sun is wanted for here, until it has happened. */
-  wants: 'night' | 'morning' | null;
+  /** The picture that is open beside Earth, and whether everything it asks for is done. */
+  mode?: Mode; rested?: boolean;
+  /** Standing on a world: its morning has come. */
+  morning?: boolean;
   /** The map of every world, not the near ones. */
   far?: boolean;
-  /** Worlds with their morning; `HOME` once the last flight has been made. */
-  lit: ReadonlySet<string>;
+  /** The pictures that are lit. */
+  lit: ReadonlySet<Mode>;
   /** Worlds flown to since the page opened. */
   seen?: ReadonlySet<string>;
 }
 export interface Next {
-  touch: 'sun' | /** The big one. */ 'button' | 'world' | /** Home, on the map. */ 'house' | 'more' | 'back';
-  world?: string;
+  touch: /** Earth or the Moon, along its path. */ 'path' | /** The big one. */ 'button' | 'picture' | 'map' | 'world' | 'more' | 'back' | /** Whoever is there. */ 'friend';
+  world?: string; picture?: Mode;
   /** Only an idea, for a child who has stopped: it does not glow, and is pointed at after a wait. */
   soft?: true;
 }
 
-export const allLit = (lit: ReadonlySet<string>, goals = GOALS) => goals.every((id) => lit.has(id));
-/** Every morning has been brought, and the last flight is still to come. */
-export const isReady = (lit: ReadonlySet<string>, goals = GOALS) => allLit(lit, goals) && !lit.has(HOME);
 /** Whether a world can be seen and tapped on the map: the planets, and close in our Moon too. */
 export const onMap = (id: string, far: boolean) => { const w = worldOf(id); return far ? !w.parent : isNear(w); };
 
-export function nextAt(at: Where, goals = GOALS): Next {
-  const { place, world, wants, far = false, lit } = at;
-  const dark = goals.filter((id) => !lit.has(id));
-  if (place === 'garden' || place === 'ground') return { touch: wants ? 'sun' : 'button' };
-  if (place === 'beside') {
-    if (world === HOME ? isReady(lit, goals) : dark.includes(world!)) return { touch: 'button' };
-    const moon = dark.find((id) => worldOf(id).parent === world);
-    return moon ? { touch: 'world', world: moon, soft: true } : { touch: 'back', soft: true };
+export function nextAt(at: Where): Next {
+  const { place, world, far = false, lit } = at;
+  if (place === 'garden') return { touch: 'button' };
+  if (place === 'ground') return at.morning ? { touch: 'button', soft: true } : { touch: 'friend', soft: true };
+  if (place === 'beside') return worldOf(world!).land ? { touch: 'button' } : { touch: 'back', soft: true };
+  if (place === 'earth') {
+    if (!at.rested) return { touch: 'path' };
+    const dark = PICTURES.find((p) => !lit.has(p) && p !== at.mode);
+    return dark ? { touch: 'picture', picture: dark } : { touch: 'map', soft: true };
   }
-  const across: Next = far ? { touch: 'back', soft: true } : { touch: 'more' };
-  if (dark.length) {
-    const here = dark.find((id) => onMap(id, far) && !(far && onMap(id, false))) ?? dark.find((id) => onMap(id, far));
-    // A child who has gone out to look at all the worlds is not pulled straight back to a near one.
-    return here ? { touch: 'world', world: here, ...(far && onMap(here, false) ? { soft: true as const } : {}) } : across;
-  }
-  if (!lit.has(HOME)) return { touch: 'house' };
-  // All done: somewhere not looked at today.
-  const fresh = PLANETS.find((w) => w.orbit && onMap(w.id, far) && !at.seen?.has(w.id));
-  return fresh ? { touch: 'world', world: fresh.id, soft: true } : { ...across, soft: true };
+  // Somewhere not looked at today, first of all where the rocket can land.
+  const open = PLANETS.concat(worldOf('moon')).filter((w) => w.orbit && w.id !== HOME && onMap(w.id, far) && !at.seen?.has(w.id));
+  const fresh = open.find((w) => w.land) ?? open[0];
+  return fresh ? { touch: 'world', world: fresh.id, soft: true } : { touch: far ? 'back' : 'more', soft: true };
 }
 
 /** What to say to ask for it. */
 export function askFor(next: Next, at: Where): string {
   switch (next.touch) {
-    case 'sun': return at.wants === 'night' ? 'Pull the Sun down!' : 'Pull the Sun up!';
-    case 'button': return at.place !== 'beside' ? 'Press the rocket!' : at.world === HOME ? 'Press the house!' : 'Press the astronaut to land!';
-    case 'world': return `Tap ${called(worldOf(next.world!))}!`;
-    case 'house': return 'Press the little house!';
+    case 'path': return { turn: 'Turn Earth!', moon: 'Take the Moon round!', year: 'Take Earth round the Sun!' }[at.mode ?? 'turn'];
+    case 'button': return at.place === 'beside' ? 'Press the astronaut to land!' : 'Press the rocket!';
+    case 'picture': return next.picture === 'moon' ? 'What does the Moon do? Press the Moon!' : next.picture === 'year' ? 'What is a year? Press the birthday cake!' : 'Press the picture of Earth!';
+    case 'map': return 'Would you like to see other worlds? Press the planet!';
+    case 'world': return `Tap ${called(worldOf(next.world!))} to fly there!`;
     case 'more': return 'There are more worlds! Press the planet with a ring.';
-    case 'back': return 'Press the arrow to see the map!';
+    case 'back': return at.place === 'map' ? 'Press the arrow to fly back to Earth!' : 'Press the arrow to see the map!';
+    case 'friend': return 'Tap somebody, and say hello while you wait!';
   }
 }
 
-const KEY = 'spaceninja:mornings', OLD_TRIP = 'spaceninja:first-trip';
-/**
- * The mornings brought on earlier visits. The garden's only counts when it was the last, so a landing
- * added later opens the goal again. A save from before there was a goal (it had a guided first trip) keeps
- * its worlds, unless that would leave nothing to do; then it begins at the beginning.
- */
-export function readMornings(saved: string | null, old: boolean, goals = GOALS): Set<string> {
+const KEY = 'spaceninja:pictures';
+/** What the versions before this one kept. They asked for other things, so everybody begins at the beginning. */
+const OLD = ['spaceninja:mornings', 'spaceninja:first-trip'];
+export function readPictures(saved: string | null): Set<Mode> {
   let ids: unknown;
   try { ids = JSON.parse(saved ?? '[]'); } catch { ids = []; }
-  const lit = new Set(goals.filter((id) => Array.isArray(ids) && ids.includes(id)));
-  if (allLit(lit, goals)) {
-    if (old) lit.clear(); else if ((ids as string[]).includes(HOME)) lit.add(HOME);
-  }
-  return lit;
+  return new Set(PICTURES.filter((id) => Array.isArray(ids) && ids.includes(id)));
 }
-export function loadMornings(): Set<string> {
+export function loadPictures(): Set<Mode> {
   try {
-    const old = localStorage.getItem(OLD_TRIP) !== null, lit = readMornings(localStorage.getItem(KEY), old);
-    if (old) { saveMornings(lit); localStorage.removeItem(OLD_TRIP); }
-    return lit;
+    for (const key of OLD) localStorage.removeItem(key);
+    return readPictures(localStorage.getItem(KEY));
   } catch { return new Set(); }
 }
-export function saveMornings(lit: ReadonlySet<string>): void {
+export function savePictures(lit: ReadonlySet<Mode>): void {
   try { localStorage.setItem(KEY, JSON.stringify([...lit])); } catch { /* they still count until the page closes */ }
 }
